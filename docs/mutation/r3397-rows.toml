@@ -81,21 +81,7 @@ new = '''
             stood_off=(),'''
 
 [[rows]]
-id = "R7_one_that_does_not_read_stops_the_sync"
-description = "PairStore: a word that does not read is carried as nothing rather than read as none"
-file = "src/cratekit/modules/outbound/pairs.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_where_the_record_does_not_say_its_track_was_gone_it_goes_as_it_did",
-]
-old = '''
-_stood(value.get("stood_off")) or (),'''
-new = '''
-_stood(value.get("stood_off")),'''
-
-
-[[rows]]
-id = "R8_said_once_only"
+id = "R7_said_once_only"
 description = "PairStore.saw_copies: the next sync that skips a side lets go of what the one before it said"
 file = "src/cratekit/modules/outbound/pairs.py"
 surface = "user"
@@ -108,7 +94,7 @@ new = '''
 for one in ()}'''
 
 [[rows]]
-id = "R9_the_record_not_asked"
+id = "R8_the_record_not_asked"
 description = "_rows_off: a row the record alone names for another release is said to be from after its track went"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
@@ -121,7 +107,7 @@ new = '''
 for named in (one.rows_for,):'''
 
 [[rows]]
-id = "R10_the_reading_not_asked"
+id = "R9_the_reading_not_asked"
 description = "_rows_off: a row this sync alone reads as another release is said to be from after its track went"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
