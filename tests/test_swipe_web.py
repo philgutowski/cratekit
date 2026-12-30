@@ -101,7 +101,7 @@ def test_the_deal_item_is_the_deal_verbs_item_plus_its_addresses() -> None:
     item = set(CONTRACT["routes"]["deal"]["reply"]["tracks"][0])
     verb = (ROOT / "src" / "cratekit" / "swipe" / "deal_cli.py").read_text(encoding="utf-8")
     facts = set(re.findall(r'"(\w+)": str\(getattr\(row', verb))
-    extra = set(re.findall(r'^\s+"(\w+)": (?:_model_vocals|hand\.|hand_energy\(|content_id in|band,|split,|day_added\()', verb, re.M))
+    extra = set(re.findall(r'^\s+"(\w+)": (?:library\.|hand_energy\(|content_id in|band if|split,|day_added\()', verb, re.M))
     assert facts and extra
     assert item == {"content_id"} | facts | extra | {"clip", "cover"}
 

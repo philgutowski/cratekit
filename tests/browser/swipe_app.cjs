@@ -2991,7 +2991,7 @@ const scenarios = {
     // The words and the outlines a card should show; every other button shows neither.
     const holds = async (page, words, outlined, why) => {
       assert.deepEqual(await read(page), ids.map((id) => [id, words[id] || "", outlined.includes(id),
-        words[id] === "now" ? `${label[id]}, current, not checked by you` : null,
+        words[id] === "now" ? `${label[id]}, current` : null,
         // A chosen button is drawn solid; the outline is dashed on the current answer beside it.
         outlined.includes(id) && !["you", "by hand"].includes(words[id]) ? "dashed" : "solid"]), why);
       assert.doesNotMatch(await page.evaluate(() => document.body.textContent), /\bmodel/i, why);
