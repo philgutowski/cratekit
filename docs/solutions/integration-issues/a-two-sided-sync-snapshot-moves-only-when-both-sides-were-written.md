@@ -784,4 +784,5 @@ has now one the snapshot held, or a sync's own? If none, a person put it there (
 skipped a side or stopped has moved no snapshot, and may have seen the row beside its track: the first build asked the order
 such a sync kept, which the next one replaces and a pair whose account order is never written has none of, and a track taken
 off came back by both ways. The rows the pair's record names (`Pair.matched`) only grow until the snapshot moves, so they
-are asked, a row put in after its track went left out of them.
+are asked, a row put in after its track went left out of them, and only of a track that record names, since a pair an older
+version recorded names none. A sync that writes nothing leaves nothing to ask, so what it saw is not known.

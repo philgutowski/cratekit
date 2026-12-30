@@ -25,9 +25,9 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
 ]
 old = '''
-(theirs := set(row_ids) - own)'''
+(theirs := set(rows.get(key, ())) - own)'''
 new = '''
-(theirs := set(row_ids))'''
+(theirs := set(rows.get(key, ())))'''
 
 [[rows]]
 id = "R3_one_that_stood_is_an_addition"
@@ -66,9 +66,9 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
 ]
 old = '''
-if (theirs := set(row_ids) - own) and theirs.isdisjoint(then)'''
+if (theirs := set(rows.get(key, ())) - own) and theirs.isdisjoint(then)'''
 new = '''
-if (set(row_ids) - own).isdisjoint(then)'''
+if (set(rows.get(key, ())) - own).isdisjoint(then)'''
 
 [[rows]]
 id = "R6_seen_never"
@@ -114,3 +114,16 @@ old = '''
 new = '''
 
 '''
+
+[[rows]]
+id = "R9_a_track_with_no_record_too"
+description = "_another_put_in: a track the pair's record names no row of is read so too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_in_a_pair_an_older_version_recorded_it_goes_as_it_did",
+]
+old = '''
+key for key in map(alias, held.matched)'''
+new = '''
+key for key in rows'''

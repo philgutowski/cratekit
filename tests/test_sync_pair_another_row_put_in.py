@@ -19,6 +19,7 @@ from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order_since import SIDES, _skipping
 from tests.test_sync_pair_put_back_after_skip import (
     _another_of_its_recording,
+    _edited,
     _ends,
     _off_tidal,
     _out_of_rekordbox,
@@ -106,6 +107,17 @@ def test_so_does_one_a_stopped_sync_saw_where_the_tidal_order_is_never_written(u
     unordered.right()
     _off_tidal(unordered)
     _ends(unordered, "1", "2", "4", "5")
+
+
+@pytest.mark.parametrize("skipped", (None, *SIDES))
+def test_in_a_pair_an_older_version_recorded_it_goes_as_it_did(four, cfg, skipped):
+    """Nothing names its rows, so nothing says whether a sync saw this one beside its track."""
+    _edited(cfg, four.account_id, lambda one: one.pop("matched"))
+    _nine_for_three(four)
+    if skipped:
+        _skipping(skipped)
+    _off_tidal(four)
+    _ends(four, "1", "2", "4")
 
 
 @pytest.mark.parametrize("skipped", SIDES)
