@@ -223,6 +223,13 @@ def test_one_put_in_again_beside_the_first_and_seen_again_after_stays(four, then
     _ends(four, "1", "2", "4", "9", *five, tidal=("1", "2", "4", "3", *five))
 
 
+def test_so_it_does_past_another_such_sync(four):
+    """What the one before it said is kept."""
+    _nine_seen_then_again(four, "account")
+    _seen_since(four, "account")
+    _ends(four, "1", "2", "4", "9", **KEPT)
+
+
 @pytest.mark.parametrize("then", (*SIDES, "stopped"))
 def test_so_does_a_second_copy_of_the_file_the_link_does_not_name(four, then):
     """R-3393: 9 beside 3 at the last whole sync, and once more after t3 went. Both copies stay."""
@@ -440,3 +447,38 @@ def test_so_does_another_file_of_that_release_seen_again_after_the_first_went(re
     released_twice.takes_off("account", "6")
     _out_of_rekordbox(released_twice, None, "6")
     _ends(released_twice, "1", "2", "4")
+
+
+def _nine_once_more_past_a_skipped_sync(pair: Twice) -> None:
+    pair.takes_off("account", "3")
+    pair.add("9")
+    _skipping("account")
+    pair.right()
+
+
+def test_nor_is_a_copy_from_after_its_track_went_where_the_record_names_its_row_for_another_release(released_twice):
+    """6 is out of the collection, so only the record says 9 was read as t6 too."""
+    released_twice.add("9")
+    exited(sync())
+    released_twice.right()
+    exited(sync())
+    released_twice.right()
+    released_twice.takes_off("account", "6")
+    released_twice.world.sql("UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = ?", "6")
+    released_twice.world.sql("DELETE FROM djmdContent WHERE ID = ?", "6")
+    _nine_once_more_past_a_skipped_sync(released_twice)
+    _ends(released_twice, "1", "2", "4")
+
+
+def test_nor_where_only_that_sync_reads_it_as_another_release(four):
+    """6 came in since the last whole sync, so the record does not name 9 for its track."""
+    _another_of_its_recording(four)
+    exited(sync())
+    exited(sync())
+    four.world.codes["t6"] = isrc("3")
+    four.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '6'", isrc("3"))
+    four.add("6")
+    _skipping("rekordbox")
+    four.right()
+    _nine_once_more_past_a_skipped_sync(four)
+    _ends(four, "1", "2", "4", "6")
