@@ -394,15 +394,27 @@ def test_a_track_added_with_its_row_since_is_as_the_others(four, side, one):
         {"t4": {"9": 1}},
         {"t4": {"9": "", "8": ""}},
         {"t4": {"8": ""}},
-        {"t4": {"9": ""}, "t3": {"9": ""}},
         {"t4": {"9": "another-row"}},
     ),
 )
 def test_with_no_record_that_names_it_alone_it_is_as_it_was(replaced, side, one, matched):
-    """None, as an older Cratekit leaves it, one that does not read, or one of two rows or two tracks."""
+    """None, as an older Cratekit leaves it, one that does not read, or one of two rows."""
     _records(replaced, matched)
     replaced.takes_off(side, one)
     _ends(replaced, "1234" if side == "rekordbox" else "1239", "1234")
+
+
+def test_one_the_record_names_for_two_tracks_taken_out_of_rekordbox_is_as_it_was(replaced):
+    _records(replaced, {"t4": {"9": ""}, "t3": {"9": ""}})
+    replaced.takes_off("rekordbox", "9")
+    _ends(replaced, "1234", "1234")
+
+
+def test_a_track_off_tidal_stays_off_with_its_row_named_for_two_tracks(replaced):
+    """The row stays, since it may have been put in for the other (R-3398)."""
+    _records(replaced, {"t4": {"9": ""}, "t3": {"9": ""}})
+    replaced.takes_off("account", "4")
+    _ends(replaced, "1239", "123")
 
 
 @OFF

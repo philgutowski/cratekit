@@ -426,7 +426,7 @@ R-3082 names the same function for another cause, a stop before the reorder.
 
 **Closes when:** a removal of such a row on either side is taken as one for a row never replaced, driven through `sync pair`, and one whose match is not certain is still never read as a removal. An issue: a track a person took off comes back, and the pair is said synced.
 
-**Closed 2026-12-28, #1994.** Such a row is read as its track for which tracks each side held at the last sync, where one side has that track no more, the pair's record names the row alone for it and nothing else can be it (`pair_plan._stood_for`, `pairs.Pair.matched`, `docs/restart/r3195.md`), so it stays off both sides. `tests/test_sync_pair_replaced_off.py` and `tests/test_sync_pair_replaced_record.py` drive it, and the two tests named above have new ends there.
+**Closed 2026-12-28, #1994.** Such a row is read as its track for which tracks each side held at the last sync, where one side has that track no more, the pair's record names the row alone for it and nothing else can be it (`pair_plan._stood_for`, `pairs.Pair.matched`, `docs/restart/r3195.md`), so it stays off both sides. `tests/test_sync_pair_replaced_off.py` and `tests/test_sync_pair_replaced_record.py` drive it, and the two tests named above have new ends there. Since R-3398, #2115, one case it left as not told is: a row the record names under two releases, whose own release is taken off Tidal after a whole sync. The release stays off and the row stays in rekordbox. Taken out of rekordbox instead, such a row still brings the one left back.
 
 ---
 
@@ -3272,6 +3272,8 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-3386, with no side skipped and nothing stopped: a pair synced as 1, 2, 3, 4, 6, where `t3` and `t6` are two releases of one recording; `t3` taken off Tidal, 9, of that recording, added beside 3, and synced twice, which rightly keeps 9 and `t3`. `t3` is then taken off Tidal three times with two whole syncs after each, and is back each time. Taking 9 alone out brings 3 back in its place; only taking off both sides at once holds. The other release need not be listed still, nor a file be added: 7, of `t6`'s release, put in for 6, has the next sync take `t6` off, and `t3` taken off after comes back each time beside 7, which the record still names under both. With one release the first removal holds. #2106's branch, for R-3384, was driven at `c60153b58` and does the same. How often a playlist holds two releases of one recording is not measured.
 
 **Closes when:** a track taken off Tidal stays off though another file of its recording stands, once a sync has seen that file beside it, whether another release is listed, was listed, or neither. An issue: ordinary syncs undo what a person removed, each time.
+
+**Closed 2026-12-30, #2115.** A file no link gives to a track, read as a release the last whole sync held on Tidal and Tidal lists no more, is read as left without its track (`Pair.files_left`, R-3384) where the record names it under another release too, every membership of it stood at that sync, and the file the link names was in the playlist neither then nor now (`pair_plan._left_of_two`, `docs/restart/r3398.md`). So the release stays off and no file goes. The second case above was already held by R-3384. Taking 9 alone out of rekordbox with `t3` on Tidal still brings 3 back in its place. `tests/test_sync_pair_two_releases.py` drives it.
 
 ---
 

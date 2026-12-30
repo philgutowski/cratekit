@@ -114,20 +114,28 @@ def test_added_on_tidal_after_it_went_it_comes_back(replaced):
 # Where it cannot be told nothing comes off, each as it was
 
 
-@OFF
-def test_its_track_of_two_releases_stays(four, side, one):
+def _of_two_releases(four) -> None:
+    """9 put in for 4 where Tidal lists ``t4`` and ``t4d``, both 4's recording, and synced."""
     four.world.codes["t4d"] = isrc("4")
     four.provider.members.append("t4d")
     exited(sync())
     _replaced(four, "1239", stays=True)
     exited(sync())
-    if side == "rekordbox":
-        four.takes_off(side, one)
-    else:
-        four.provider.members[:] = ["t1", "t2", "t3"]
+
+
+def test_its_track_of_two_releases_stays(four):
+    _of_two_releases(four)
+    four.takes_off("rekordbox", "9")
     exited(sync())
-    assert "".join(four.held) == ("1234" if side == "rekordbox" else "1239")
+    assert "".join(four.held) == "1234"
     assert "t4" in four.provider.members
+
+
+def test_both_of_its_releases_taken_off_tidal_stay_off_and_the_row_stays(four):
+    """Which of the two it was put in for is not known, so it is not taken out (R-3398)."""
+    _of_two_releases(four)
+    four.provider.members[:] = ["t1", "t2", "t3"]
+    _ends(four, "1239", "123")
 
 
 def test_another_release_tidal_lists_beside_it_keeps_it(replaced):
