@@ -807,7 +807,7 @@ finds the track taken off, and another file beside the row it takes out, had kep
 took it out too (R-3387). A track a person is known to have taken off has no row named for it. Another release of the
 recording, listed still, keeps naming them, and their memberships are kept as ever: hiding either brought a track taken off
 back in three forms, each found by random histories against the base or by reading names and memberships side by side.
-**A row the record names and whose membership it does not keep reads as put in since, so the two are never hidden apart.**
+**A row the record names and whose membership it does not keep reads as put in since, so no membership is hidden while a name may stand.**
 
 ## And a track the snapshot's own sync added is dated by the answer to that add, read on one clock (R-3355, 2026-12-29)
 

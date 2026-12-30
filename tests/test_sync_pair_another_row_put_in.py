@@ -140,6 +140,20 @@ def test_one_put_in_again_after_such_a_sync_stays(four, skipped, then):
     _ends(four, "1", "2", "4", "9", **KEPT)
 
 
+@pytest.mark.parametrize("seen", (False, True), ids=("no-sync-between", "a-skipped-sync-between"))
+def test_so_it_is_where_its_track_went_after_unless_a_sync_came_between(four, seen):
+    """Tidal gives no moment of a removal, so the two orders read the same (R-3354)."""
+    _nine_for_three(four)
+    _skipping("rekordbox")
+    _out_of_rekordbox(four, None, "9")
+    four.add("9")
+    if seen:
+        _skipping("rekordbox")
+    four.right()
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", *(() if seen else ("9",)), **({} if seen else KEPT))
+
+
 @pytest.mark.parametrize("said", (None, "9", []), ids=("none", "does-not-read", "not-of-this-row"))
 def test_one_put_in_again_goes_as_it_did_where_the_record_says_no_membership_of_it(four, cfg, said):
     """As a version from before the record kept them leaves it."""
