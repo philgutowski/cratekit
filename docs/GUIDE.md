@@ -4220,7 +4220,8 @@ crate swipe unheart
   answer is counted again, until a plan reads it, once that changes: a dislike
   kept by a playlist of yours rests on the rekordbox database, the keep folders
   and what a dislike may do, a genre or an energy answer left for its file on
-  that file, one the taxonomy cannot place on the taxonomy too. One that is
+  that file, one the taxonomy cannot place on the taxonomy too, and a Vocals
+  answer over a `vox` taken off by hand on the database (R-3366). One that is
   finished, or whose row is no longer the track shown, rests on none of them
   and stays out until a new answer or an undo reaches its row or a plan of its
   kind finds otherwise: a phone's sync plans the swipes, and a review, an
