@@ -12,8 +12,8 @@ import os
 import socket
 import threading
 import time
-from collections.abc import Callable
-from contextlib import closing
+from collections.abc import Callable, Iterator
+from contextlib import closing, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -40,6 +40,8 @@ SILENT, HALF, SLOW = "silent", "half", "slow"
 CONNECT_S, READ_S = 0.3, 0.4
 #: The slow answer: longer in all than the limit, and never silent for near as long.
 PIECES, GAP_S = 16, 0.05
+#: The most connections asked of a queue that is full after one on macOS and two on Linux.
+FILLERS = 8
 
 
 class Listener:
@@ -166,6 +168,35 @@ def silence(action: Callable[[], Any]) -> ProviderNoAnswer:
     return caught.value
 
 
+@contextmanager
+def full_queue(backlog: int = 1) -> Iterator[str]:
+    """The address of a listener seen to take no more connections, or the test fails.
+
+    A backlog of 1 and never 0, which macOS reads as its longest, 128 (U1250). What is seen
+    is two connections in a row left waiting for longer than the call under test will wait,
+    since one alone may only have been lost."""
+    with closing(socket.socket()) as full:
+        full.bind(("127.0.0.1", 0))
+        full.listen(backlog)
+        fillers: list[socket.socket] = []
+        try:
+            waiting = 0
+            while waiting < 2:
+                if len(fillers) == FILLERS:
+                    pytest.fail(f"the listener's queue is not full after {FILLERS} connections")
+                fillers.append(socket.socket())
+                fillers[-1].settimeout(2 * CONNECT_S)
+                try:
+                    fillers[-1].connect(full.getsockname())
+                    waiting = 0
+                except TimeoutError:
+                    waiting += 1
+            yield f"http://127.0.0.1:{full.getsockname()[1]}"
+        finally:
+            for one in fillers:
+                one.close()
+
+
 # ── The limit ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("how", [SILENT, HALF])
@@ -193,20 +224,17 @@ def test_the_lock_is_held_while_the_call_waits(listener, gate, web):
 
 def test_a_provider_that_takes_no_connection_ends_at_the_other_limit(web):
     """A listener whose queue is full, as a dead route looks from here."""
-    with closing(socket.socket()) as full:
-        full.bind(("127.0.0.1", 0))
-        full.listen(0)
-        fillers = [socket.socket() for _ in range(4)]
-        try:
-            for one in fillers:
-                one.setblocking(False)
-                one.connect_ex(full.getsockname())
-            met = silence(lambda: web.post(f"http://127.0.0.1:{full.getsockname()[1]}/x"))
-        finally:
-            for one in fillers:
-                one.close()
+    with full_queue() as url:
+        met = silence(lambda: web.post(f"{url}/x"))
     assert "no connection was made" in str(met)
     assert not met.unknown, "a request never sent changed nothing"
+
+
+def test_a_queue_with_room_left_is_said_to_be_not_full():
+    """The ground of the test above fails by its own name, never as the wrong words (U1250)."""
+    with pytest.raises(pytest.fail.Exception, match="queue is not full"):
+        with full_queue(backlog=2 * FILLERS):
+            pass
 
 
 def test_a_slow_answer_that_keeps_coming_is_never_cut_off(listener, web):
