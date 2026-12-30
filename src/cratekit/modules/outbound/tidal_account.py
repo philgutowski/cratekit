@@ -149,9 +149,9 @@ def _landed_nothing(exc: BaseException, calls: int, limited: int) -> bool:
     return isinstance(status, int) and 400 <= status < 500 and method == "POST"
 
 
-def _last_added(playlist: Any) -> datetime | None:
-    """When an opened playlist says its last track was added, or None where it says no moment (R-3059)."""
-    at = getattr(playlist, "last_item_added_at", None)
+def _moment(playlist: Any, what: str) -> datetime | None:
+    """When an opened playlist says ``what`` of it was, its last track added say, or None where it says no moment (R-3059)."""
+    at = getattr(playlist, what, None)
     return at if isinstance(at, datetime) and at.tzinfo is not None else None
 
 
@@ -659,14 +659,17 @@ class TidalAccount(Reads):
             opened: list[Any] = [self._playlist(playlist_id)]
             doing = f"add {len(lacking)} tracks to the playlist {playlist_id}"
             said: set[str] = set()
-            stood: tuple[datetime | None, Any] = (None, None)
+            stood: tuple[datetime | None, datetime | None, Any] = (None, None, None)
 
             def attempt(chunk: list[str]) -> Any:
                 nonlocal stood
                 playlist = opened[0]
                 if playlist is None:
                     playlist = opened[0] = self._playlist(playlist_id)
-                stood = _last_added(playlist), getattr(playlist, "num_tracks", None)
+                stood = (
+                    _moment(playlist, "last_item_added_at"), _moment(playlist, "last_updated"),
+                    getattr(playlist, "num_tracks", None),
+                )
                 before = provider_gate.process_spend()
                 try:
                     return playlist.add(chunk)
@@ -701,10 +704,16 @@ class TidalAccount(Reads):
                 # request. NOT SAID WHERE THAT READING MAY BE FROM BEFORE THE ADD: dated no later
                 # than the one before it, or with none there to tell by, or counting fewer tracks
                 # than are known to be there, as one from between a person's add and this does.
-                at, (was, counted) = _last_added(opened[0]), stood
+                at, (was, moved, counted) = _moment(opened[0], "last_item_added_at"), stood
                 count = getattr(opened[0], "num_tracks", None)
+                now = at
+                if was is None and base == [] and counted == 0 and not start:
+                    # R-3379. KNOWN EMPTY BY ITS LISTING AND BY ITS COUNT, so any date it gives since is
+                    # of a track put there since. Since is told by when the playlist last changed: read
+                    # from before a person emptied it, it gives a date and a count of then.
+                    now, was = _moment(opened[0], "last_updated"), moved
                 if (
-                    at is not None and was is not None and at > was
+                    None not in (at, now, was) and now > was
                     and _count(count) and _count(counted)
                     and count >= max(len(members), counted + len(named))
                 ):
