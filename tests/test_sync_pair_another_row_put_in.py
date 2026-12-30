@@ -6,6 +6,7 @@ import pytest
 
 from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_merge
+from tests import test_sync_pair_failed_add_request as one_stop
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -26,7 +27,7 @@ from tests.test_sync_pair_put_back_after_skip import (
     _taken_out_by_a_sync,
 )
 from tests.test_sync_pair_put_back_after_skip import four as four  # noqa: PLC0414
-from tests.test_sync_pair_two_stops import Twice
+from tests.test_sync_pair_two_stops import MovingClient, Twice
 from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 
 #: Both sides keep the track, 9 its row.
@@ -64,41 +65,76 @@ def test_one_put_in_and_synced_before_its_track_went_goes(four):
     _ends(four, "1", "2", "4")
 
 
+@pytest.mark.parametrize("then", (None, *SIDES))
 @pytest.mark.parametrize("skipped", SIDES)
-def test_so_does_one_a_sync_that_skipped_a_side_left_beside_its_track(four, skipped):
-    """That sync moved no snapshot, and the order it kept has both."""
+def test_so_does_one_a_sync_that_skipped_a_side_saw_beside_its_track(four, skipped, then):
+    """That sync moved no snapshot, and one after its track went forgets nothing of it."""
     _nine_for_three(four)
     _skipping(skipped)
     assert four.held == ["1", "2", "4", "9"]
     _off_tidal(four)
+    if then:
+        four.right()
+        _skipping(then)
     _ends(four, "1", "2", "4")
 
 
+@pytest.fixture
+def unordered(world, monkeypatch) -> Twice:
+    """A pair outside GIG READY, whose Tidal order is never written, synced as 1, 2, 3, 4."""
+    monkeypatch.setattr(one_stop, "DroppingClient", MovingClient)
+    titled = world.titled
+    with monkeypatch.context() as outside:
+        outside.setattr(world, "folder", lambda name: None)
+        outside.setattr(world, "titled", lambda title: titled("Playlists Opener"))
+        made = Twice(world, monkeypatch)
+    made.puts("1", "2", "3", "4", add=("3", "4"))
+    exited(sync())
+    exited(sync())
+    assert made.held == ["1", "2", "3", "4"]
+    return made
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+@pytest.mark.parametrize("lands", (True, False), ids=("add-landed", "add-lost"))
+def test_so_does_one_a_stopped_sync_saw_where_the_tidal_order_is_never_written(unordered, lands, rekordbox):
+    """That sync kept no order there, and the pair's record names the row all the same."""
+    _nine_for_three(unordered)
+    unordered.puts("1", "2", "4", "9", "5", add=("5",))
+    unordered.stopped_by(lands=lands, add=1, rekordbox=rekordbox)
+    assert unordered.pair().order_left is None
+    unordered.right()
+    _off_tidal(unordered)
+    _ends(unordered, "1", "2", "4", "5")
+
+
 @pytest.mark.parametrize("skipped", SIDES)
-def test_one_put_in_again_after_such_a_sync_stays(four, skipped):
+def test_one_put_in_again_after_such_a_sync_goes_as_it_did(four, skipped):
+    """The record names the row and not when it was put in."""
     _nine_for_three(four)
     _skipping(skipped)
     _off_tidal(four)
     _out_of_rekordbox(four, None, "9")
     four.puts("1", "2", "4", "9", add=("9",))
+    _ends(four, "1", "2", "4")
+
+
+@pytest.mark.parametrize("rekordbox", ("apply", "skip"))
+def test_one_put_in_after_its_track_went_stays_past_a_sync_that_stopped(four, rekordbox):
+    """Its add of the track to Tidal was lost, and that it saw the row then says nothing against it."""
+    _off_tidal(four)
+    _nine_for_three(four)
+    four.stopped_by(lands=False, add=1, rekordbox=rekordbox)
+    four.right()
+    assert four.held == ["1", "2", "4", "9"] and "t3" not in four.provider.members
     _ends(four, "1", "2", "4", "9", **KEPT)
 
 
-@pytest.mark.parametrize("saw", (True, False), ids=("there-then", "put-in-since"))
-def test_with_no_moment_of_its_own_that_sync_says_whether_it_was_there(four, saw):
-    if saw:
-        _nine_for_three(four)
-    four.puts(*four.held, "5", add=("5",))
-    _skipping("rekordbox")
-    assert ("9" in four.pair().order_left.rekordbox) is saw
-    if not saw:
-        _nine_for_three(four)
-    four.puts("1", "2", "4", "5", "9")
-    four.world.sql(
-        "UPDATE djmdSongPlaylist SET created_at = NULL WHERE PlaylistID = ? AND ContentID = '9'", four.rekordbox
-    )
+def test_a_second_copy_beside_the_row_still_there_goes_with_it_as_it_did(four):
     _off_tidal(four)
-    _ends(four, "1", "2", "4", "5", *(() if saw else ("9",)), tidal=("1", "2", "4", "5", *(() if saw else ("3",))))
+    four.add("3")
+    assert four.held == ["1", "2", "3", "4", "3"]
+    _ends(four, "1", "2", "4")
 
 
 @pytest.mark.parametrize("skipped", SIDES)

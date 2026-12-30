@@ -523,12 +523,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             if key not in rekordbox_added or stamp.created > rekordbox_added[key]:
                 rekordbox_added[key] = stamp.created
         readded |= _another_put_in(
-            held,
-            track_rows,
-            then={member.row_id for member in base_members},
-            content_of=content_of,
-            stamped=stamped,
-            alias=alias,
+            held, track_rows, then={member.row_id for member in base_members}, content_of=content_of
         )
         for content_id, row_ids in base_rows.items():
             if content_id in current_rows:
@@ -1784,38 +1779,24 @@ def _service_edits(
 
 
 def _another_put_in(
-    held: Any,
-    rows: Mapping[str, Collection[str]],
-    *,
-    then: Collection[str],
-    content_of: Mapping[str, str],
-    stamped: Mapping[str, Any],
-    alias: Callable[[str], str],
+    held: Any, rows: Mapping[str, Collection[str]], *, then: Collection[str], content_of: Mapping[str, str]
 ) -> set[str]:
     """The keys of the tracks a person put a row in for since the last whole sync, whichever row of the recording it is (R-3354).
 
     ``rows`` is each track's memberships now, ``then`` those that sync held, so a track off the account
     is weighed against the row as against the same row put in again. Never where one of ``then`` still
-    stands, a row a sync put in being nobody's. NOR ONE A SYNC SINCE LEFT BESIDE ITS TRACK on the
-    account, which went after it: the order that sync kept says so, unless the row was put in later.
+    stands, a row a sync put in being nobody's. NOR ONE A SYNC THAT SKIPPED A SIDE OR STOPPED HAS SEEN
+    BESIDE ITS TRACK, which went after it: the pair's record names it, and that sync's snapshot does not.
     """
-    from cratekit.favorites import placeholders
     from cratekit.modules.outbound import pairs
 
     own = {said.get(pairs.ROW_BACK) for said in held.rows_out.values()}
-    kept = held.order_left
-    at = placeholders.parse_hearted(kept.at) if kept is not None else None
-    stood = {alias(one) for one in kept.account} if kept is not None else set()
-    found = set()
-    for key, row_ids in rows.items():
-        theirs = set(row_ids) - own
-        if not theirs or not theirs.isdisjoint(then):
-            continue
-        beside = key in stood and content_of.get(key) in kept.rekordbox
-        put = [getattr(stamped.get(row_id), "created", None) for row_id in theirs]
-        if not beside or at is not None and any(one is not None and one > at for one in put):
-            found.add(key)
-    return found
+    seen = {row for its in held.matched.values() for row in its}
+    seen.difference_update(member.content_id for member in held.rekordbox or ())
+    return {
+        key for key, row_ids in rows.items()
+        if (theirs := set(row_ids) - own) and theirs.isdisjoint(then) and content_of.get(key) not in seen
+    }
 
 
 def _taken_out_since(

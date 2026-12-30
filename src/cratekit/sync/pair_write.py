@@ -1316,6 +1316,8 @@ def apply_pair(
         done.marked = not one.target.marked
         there = {content_id for content_id, _row in one.rekordbox_before}
         told = {*one.account_listed, *one.person_took}
+        # R-3354. NOT ONE PUT IN AFTER ITS TRACK WENT, which no sync has seen beside it.
+        after = {one.content_of.get(call.key) for call in one.merged.calls if call.added_on == pair_merge.REKORDBOX}
         # U1220. ITS ROWS ARE THIS DATABASE'S, and a sync may stop before anything else is kept.
         pair_forget.remember(cfg, [one.target.account_id])
         pairs.PairStore(cfg).saw_rows(
@@ -1327,7 +1329,7 @@ def apply_pair(
                 track: {
                     row: one.row_marks[row]
                     for row in rows
-                    if (row in there or track not in told) and row in one.row_marks
+                    if (row in there or track not in told) and row in one.row_marks and row not in after
                 }
                 for track, rows in one.rows_for.items()
             },

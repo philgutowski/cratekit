@@ -22,11 +22,12 @@ file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_past_the_row_a_stopped_sync_put_in_stays",
+    "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
 ]
 old = '''
-theirs = set(row_ids) - own'''
+(theirs := set(row_ids) - own)'''
 new = '''
-theirs = set(row_ids)'''
+(theirs := set(row_ids))'''
 
 [[rows]]
 id = "R3_one_that_stood_is_an_addition"
@@ -38,12 +39,25 @@ tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_a_second_row_there_at_the_last_sync_goes_with_its_track",
 ]
 old = '''
-if not theirs or not theirs.isdisjoint(then):'''
+and theirs.isdisjoint(then) and'''
 new = '''
-if not theirs:'''
+and'''
 
 [[rows]]
-id = "R4_no_row_of_theirs_is_one"
+id = "R4_a_new_copy_beside_it_is_one"
+description = "_another_put_in: any membership put in since makes it an addition, the first still there"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_a_second_copy_beside_the_row_still_there_goes_with_it_as_it_did",
+]
+old = '''
+and theirs.isdisjoint(then) and'''
+new = '''
+and not theirs <= then and'''
+
+[[rows]]
+id = "R5_no_row_of_theirs_is_one"
 description = "_another_put_in: a sync's own row alone reads as a person's"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
@@ -52,85 +66,51 @@ tests = [
     "tests/test_sync_pair_put_back_after_skip.py::test_a_row_a_sync_put_in_for_the_one_it_took_out_is_no_persons",
 ]
 old = '''
-if not theirs or not theirs.isdisjoint(then):'''
+if (theirs := set(row_ids) - own) and theirs.isdisjoint(then)'''
 new = '''
-if not theirs.isdisjoint(then):'''
+if (set(row_ids) - own).isdisjoint(then)'''
 
 [[rows]]
-id = "R5_beside_never"
-description = "_another_put_in: what a sync that skipped a side saw is not read"
+id = "R6_seen_never"
+description = "_another_put_in: what a sync that skipped a side or stopped saw is not read"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_sync_that_skipped_a_side_left_beside_its_track",
-    "tests/test_sync_pair_another_row_put_in.py::test_with_no_moment_of_its_own_that_sync_says_whether_it_was_there",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_sync_that_skipped_a_side_saw_beside_its_track",
+    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_stopped_sync_saw_where_the_tidal_order_is_never_written",
 ]
 old = '''
-if not beside or at is not None and'''
+ and content_of.get(key) not in seen
+'''
 new = '''
-if True or at is not None and'''
+
+'''
 
 [[rows]]
-id = "R6_track_off_then_too"
-description = "_another_put_in: a row there at that sync goes though the track was off by then"
+id = "R7_the_snapshots_rows_were_seen_too"
+description = "_another_put_in: a row the snapshot held counts as one a sync since saw"
 file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_past_the_row_a_stopped_sync_put_in_stays",
+]
+old = '''
+seen.difference_update(member.content_id for member in held.rekordbox or ())'''
+new = '''
+set().difference_update(member.content_id for member in held.rekordbox or ())'''
+
+[[rows]]
+id = "R8_named_though_its_track_was_off"
+description = "_write: a row put in after its track went is named as seen beside it"
+file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_skipped_a_side",
+    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_after_its_track_went_stays_past_a_sync_that_stopped",
 ]
 old = '''
-beside = key in stood and content_of'''
+ and row not in after
+'''
 new = '''
-beside = kept is not None and content_of'''
 
-[[rows]]
-id = "R7_row_not_there_then"
-description = "_another_put_in: the track listed then is enough, the row there or not"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_with_no_moment_of_its_own_that_sync_says_whether_it_was_there",
-]
-old = '''
-beside = key in stood and content_of.get(key) in kept.rekordbox'''
-new = '''
-beside = key in stood'''
-
-[[rows]]
-id = "R8_put_in_later_not_read"
-description = "_another_put_in: a row put in again after that sync goes"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_one_put_in_again_after_such_a_sync_stays",
-]
-old = '''
-if not beside or at is not None and any(one is not None and one > at for one in put):'''
-new = '''
-if not beside:'''
-
-[[rows]]
-id = "R9_any_moment_is_later"
-description = "_another_put_in: a row put in before that sync counts as later"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_so_does_one_a_sync_that_skipped_a_side_left_beside_its_track",
-]
-old = '''
-one is not None and one > at for one in put'''
-new = '''
-one is not None for one in put'''
-
-[[rows]]
-id = "R10_a_missing_moment_is_later"
-description = "_another_put_in: a row with no moment counts as put in later"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = [
-    "tests/test_sync_pair_another_row_put_in.py::test_with_no_moment_of_its_own_that_sync_says_whether_it_was_there",
-]
-old = '''
-one is not None and one > at for one in put'''
-new = '''
-one is None or one > at for one in put'''
+'''
