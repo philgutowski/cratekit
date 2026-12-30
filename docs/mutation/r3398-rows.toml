@@ -100,18 +100,18 @@ new = '''
 '''
 
 [[rows]]
-id = "R7_the_first_there_now"
-description = "_left_of_two: the file the link names in the playlist now does not count"
+id = "R7_a_swap"
+description = "_left_of_two: one release changed for the other on the account leaves the file without its track"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_two_releases.py::test_the_first_file_put_back_leaves_none_without_its_track",
+    "tests/test_sync_pair_two_releases.py::test_one_release_changed_for_the_other_on_tidal_relinks_the_file",
 ]
 old = '''
-        and linked not in {*rows, *(member.content_id for member in then)}
+        and {track, *beside} <= {*(held.account or ())}
 '''
 new = '''
-        and linked not in {member.content_id for member in then}
+        and {track} <= {*(held.account or ())}
 '''
 
 [[rows]]
@@ -183,8 +183,8 @@ tests = [
 ]
 old = '''
         and track not in listed
-        and track in (held.account or ())
+        and {track, *beside} <= {*(held.account or ())}
 '''
 new = '''
-        and track in (held.account or ())
+        and {track, *beside} <= {*(held.account or ())}
 '''

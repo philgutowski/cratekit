@@ -1873,7 +1873,7 @@ def _left_alone(
 
     A PERSON'S LATER WORD WINS: only while each of its memberships is one that sync left, its file has
     the ISRC it had, where both read, and the account lists neither that track nor another of the
-    recording, by a link or an ISRC. Any other is matched as ever.
+    recording, by a link or an ISRC. Any other is matched as ever, but for :func:`_left_of_two`.
     """
     if held is None:
         return {}

@@ -3437,7 +3437,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sync that skips rekordbox too, until one of both sides has run.
   It may come back once too where the only syncs
   since skipped both sides, stopped at another playlist before this one, found Tidal's list short with nothing to write, or
-  put the track or its row back themselves with a side skipped; taken off after a whole sync of both sides, it stays off.
+  put the track or its row back themselves with a side skipped; taken off after a whole sync of both sides, it stays off, but where the
+  file it stands by went in once the track had already left both sides: that track comes back each time, until the file is taken out.
   A playlist last synced by a version from before 2026-12-29, or, for a second copy and for a file such a sync saw put in
   again after, one from before 2026-12-30, reads this way only once one sync of both sides has read it, whether or not it had
   anything to write (R-3382),
@@ -3446,8 +3447,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Where the playlist has, or has had, two releases of one recording on Tidal, a file of it can stand for either. Take a release
   off Tidal after a whole sync, with the file it was first matched to out of the playlist already, and it stays off, while
   every other file of the recording stays in rekordbox, the gate naming the one left without its track (R-3398). Put that
-  release on Tidal again, or put the file in again, and both sides have it. Where Tidal's list came short, or Tidal no longer
-  offers that release, the sync cannot tell and the release may come back once more.
+  release on Tidal again, or put the file in again, and both sides have it. Change one release for the other on Tidal and the file is
+  that one's from then. Where the file left is the one its release was first matched to, and Tidal lists the other, the release comes
+  back once more (R-3400), as it may where Tidal's list came short.
   Where two files of one recording stood in the playlist at the last whole sync and you take the track off Tidal, one file
   is taken out and the other stays, in rekordbox only, and the track stays off Tidal (R-3384). The gate names that file each
   time among those with no match on Tidal, saying its track was taken off. Put the track on Tidal again, or take that file

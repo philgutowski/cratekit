@@ -789,7 +789,8 @@ release names every file of the recording in `Pair.matched`, so a file whose fir
 release taken off, at every sync. The match itself says which release it is read as now, and nobody added anything where
 that release was on the account at the last whole sync, each membership of the file stood then, and the file its link names was in the
 playlist neither then nor now (`pair_plan._left_of_two`). It is then left as above, whether or not the other release is
-listed. The other release's rows are not hidden from it: that was tried at R-3386 and undid removals.
+listed, but not where a release of the recording came onto the account since: that is a swap, and the first build, which
+left the file, kept it from being relinked and brought a second file in. The other release's rows are not hidden from it: that was tried at R-3386 and undid removals.
 
 ## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
 
