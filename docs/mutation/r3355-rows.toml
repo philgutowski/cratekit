@@ -1,0 +1,233 @@
+name = "r3355"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_rule_off"
+description = "plan_pair: no track the last whole sync added is read as put back, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_taken_off_both_sides_and_put_back_on_tidal_stays",
+    "tests/test_sync_pair_own_add_put_back.py::test_its_row_gone_outright_after_the_put_back_stays_once_and_is_named",
+]
+old = '''
+        if synced is not None and stopped_write is None:
+            # R-3355.'''
+new = '''
+        if False:
+            # R-3355.'''
+
+[[rows]]
+id = "R2_beside_a_stop"
+description = "plan_pair: the rule is read beside a stopped sync too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_a_stopped_sync_had_back_on_both_sides_is_put_back_no_more",
+]
+old = '''
+        if synced is not None and stopped_write is None:
+            # R-3355.'''
+new = '''
+        if synced is not None:
+            # R-3355.'''
+
+[[rows]]
+id = "R3_a_syncs_removal_too"
+description = "plan_pair: a row a sync took out itself is read by this rule and not by R-3281's alone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_a_row_a_sync_took_out_put_in_again_and_taken_out_by_a_person_goes_as_before",
+]
+old = '''
+if key in by_a_sync:'''
+new = '''
+if False:'''
+
+[[rows]]
+id = "R4_raw_date"
+description = "plan_pair: the put back is weighed by the account's own clock against this machine's"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_its_row_marked_taken_out_after_the_put_back_goes_as_before",
+]
+old = '''
+                account_added[key] = at
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R15_removals_not_weighed"
+description = "plan_pair: a person's removal of a row put in since the snapshot is not weighed"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_its_row_marked_taken_out_after_the_put_back_goes_as_before",
+    "tests/test_sync_pair_own_add_put_back.py::test_another_row_of_its_recording_a_person_put_in_and_took_out_is_weighed_too",
+]
+old = '''
+                if gone:
+                    rekordbox_removed'''
+new = '''
+                if False:
+                    rekordbox_removed'''
+
+[[rows]]
+id = "R5_any_date_is_later"
+description = "_put_back_since: any date the account gives reads as a put back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_still_listed_by_an_old_list_goes_as_before",
+    "tests/test_sync_pair_own_add_put_back.py::test_one_put_back_too_soon_to_tell_from_that_syncs_add_goes_as_before",
+]
+old = '''
+ and asked + (now - own) > synced:'''
+new = '''
+:'''
+
+[[rows]]
+id = "R6_the_accounts_clock"
+description = "_put_back_since: the account's date itself is held to this machine's sync"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_put_back_too_soon_to_tell_from_that_syncs_add_goes_as_before",
+    "tests/test_sync_pair_own_add_put_back.py::test_one_still_listed_by_an_old_list_goes_as_before",
+]
+old = '''
+ and asked + (now - own) > synced:'''
+new = '''
+ and now > synced:'''
+
+[[rows]]
+id = "R7_no_minute_over"
+description = "_date_own_adds: the date is the playlist's, with no minute over it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_taken_off_both_sides_and_put_back_on_tidal_stays",
+    "tests/test_sync_pair_own_add_put_back.py::test_one_still_listed_by_an_old_list_goes_as_before",
+]
+old = '''
+track: (at + OWN_ADD_OVER).isoformat()'''
+new = '''
+track: at.isoformat()'''
+
+[[rows]]
+id = "R8_not_kept_past_an_order"
+description = "_settle: a snapshot recorded once the order is read keeps no date of the adds"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_taken_off_both_sides_and_put_back_on_tidal_stays",
+]
+old = '''
+                own_dated=one.own_dated,
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R9_not_kept"
+description = "apply_pair: the snapshot keeps no date of the adds"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_taken_off_both_sides_and_put_back_on_tidal_stays",
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+, told=told, own_dated=done.own_dated'''
+new = '''
+, told=told'''
+
+[[rows]]
+id = "R16_asked_after_the_answer"
+description = "_write_account: when this machine asked is read once the answer is in"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+pairs.OWN_ASKED: asked_at.isoformat()'''
+new = '''
+pairs.OWN_ASKED: pair_model._now().isoformat()'''
+
+[[rows]]
+id = "R10_asked_again"
+description = "PairStore.redate: a track a later sync asks for keeps the last whole sync's date"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_a_later_sync_put_there_again_itself_is_that_syncs_own",
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+for one, said in held.own_dated.items() if one not in dates}'''
+new = '''
+for one, said in held.own_dated.items()}'''
+
+[[rows]]
+id = "R11_redate_misses_it"
+description = "PairStore.redate: a track with no date of a list's is passed by"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_a_later_sync_put_there_again_itself_is_that_syncs_own",
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+{*held.account_added, *held.own_dated}.isdisjoint(dates)'''
+new = '''
+held.account_added.keys().isdisjoint(dates)'''
+
+[[rows]]
+id = "R12_outlives_a_snapshot"
+description = "PairStore.record: a snapshot that says none keeps those of the one before"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_the_same_past_one_more_whole_sync_stays_as_before",
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+own_dated=_matched(own_dated) if moved else held.own_dated,'''
+new = '''
+own_dated=_matched(own_dated) or held.own_dated,'''
+
+[[rows]]
+id = "R13_outlives_a_list"
+description = "PairStore.date: the dates stay once a list gave its own"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+            added_own=(),
+            own_dated=MappingProxyType({}),
+'''
+new = '''
+            added_own=(),
+'''
+
+[[rows]]
+id = "R14_not_written"
+description = "Pair.to_json: the dates never reach the disk"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_own_add_put_back.py::test_one_taken_off_both_sides_and_put_back_on_tidal_stays",
+    "tests/test_sync_pair_own_add_put_back.py::test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves",
+]
+old = '''
+        if self.own_dated:
+'''
+new = '''
+        if False:
+'''

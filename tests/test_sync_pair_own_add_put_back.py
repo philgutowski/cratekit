@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from cratekit.modules.outbound import pairs
+from cratekit.sync import pair_merge
 from tests._sync_builders import exited
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -102,8 +103,21 @@ def test_one_still_listed_by_an_old_list_goes_as_before(pair, ahead, outright):
 
 
 @CLOCKS
+def test_its_row_gone_outright_after_the_put_back_stays_once_and_is_named(pair, ahead):
+    """Rekordbox keeps no time of it, so which came last is not known and the track stays (U202). Taken out again, it goes."""
+    _put_there(pair, ahead=ahead)
+    _off_tidal(pair)
+    _on_tidal(pair, 6)
+    _out_of_rekordbox(pair, None)
+    (call,) = _ends(pair, "1", "2", "4", "3")
+    assert (call["action"], call["added_on"]) == (pair_merge.TIME_UNKNOWN, "account")
+    _out_of_rekordbox(pair, None)
+    assert not _ends(pair, "1", "2", "4")
+
+
+@CLOCKS
 @pytest.mark.parametrize("first", ("off-both", "off-tidal"))
-def test_its_row_taken_out_after_the_put_back_goes_as_before(pair, ahead, first):
+def test_its_row_marked_taken_out_after_the_put_back_goes_as_before(pair, ahead, first):
     """The later of the two stands, whatever Tidal's clock says beside this one."""
     _put_there(pair, ahead=ahead)
     _off_tidal(pair)
@@ -210,8 +224,8 @@ def test_a_record_from_before_or_one_that_does_not_read_is_as_before(pair, cfg, 
 def test_what_is_kept_of_an_add_goes_once_a_list_dates_it_a_sync_asks_again_or_a_snapshot_moves(pair, cfg):
     held = _put_there(pair)
     store, where = pairs.PairStore(cfg), pair.account_id
-    asked = datetime.fromisoformat(held["t3"][pairs.OWN_ASKED])
-    assert timedelta(0) <= datetime.fromisoformat(store.get(where).synced) - asked < timedelta(minutes=1)
+    # Asked before Tidal dated it, or a put back would be said later than it was.
+    assert datetime.fromisoformat(held["t3"][pairs.OWN_ASKED]) < pair.provider.dates["t3"]
     assert json.loads(json.dumps(store.get(where).to_json()))["own_dated"] == held
     store.redate(where, {"t1": "2026-12-01T00:00:00+00:00", "t9": "2026-12-01T00:00:00+00:00"})
     assert store.get(where).own_dated == held

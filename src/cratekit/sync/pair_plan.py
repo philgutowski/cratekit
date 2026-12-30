@@ -563,9 +563,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             # R-3355. AND ONE THE LAST WHOLE SYNC PUT ON THE ACCOUNT ITSELF, dated by the account's answer
             # to that add. Not where a sync took its row out since, which the rule above answers.
             by_a_sync = {held_as(content_id) for content_id in held.rows_out}
-            for remote_id, at in _put_back_since(held, dates, account_now, synced=synced).items():
+            for remote_id, at in _put_back_since(held, dates, synced=synced).items():
                 key = alias(remote_id)
-                if key not in base_account or key in account_readded or key in by_a_sync:
+                if key in by_a_sync:
                     continue
                 account_readded.add(key)
                 account_added[key] = at
@@ -1790,9 +1790,7 @@ def _service_edits(
 
 
 
-def _put_back_since(
-    held: Any, dates: Mapping[str, str], listed: Collection[str], *, synced: datetime
-) -> dict[str, datetime]:
+def _put_back_since(held: Any, dates: Mapping[str, str], *, synced: datetime) -> dict[str, datetime]:
     """When each track the last whole sync put on the account itself was put back there since, by this machine's clock (R-3355).
 
     THE ACCOUNT'S CLOCK IS HELD TO ITSELF ALONE: how much later it dates the track now than the
@@ -1807,7 +1805,7 @@ def _put_back_since(
         own, asked, now = map(
             placeholders.parse_hearted, (said.get(pairs.OWN_AT), said.get(pairs.OWN_ASKED), dates.get(track))
         )
-        if track in listed and None not in (own, asked, now) and asked + (now - own) > synced:
+        if None not in (own, asked, now) and asked + (now - own) > synced:
             found[track] = asked + (now - own)
     return found
 

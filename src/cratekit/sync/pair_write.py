@@ -186,11 +186,7 @@ def _record(
         order_told=order_told,
         matched=matched,
         put_in=one.rows_put_in,
-        own_dated={
-            track: said
-            for track, said in (own_dated or {}).items()
-            if track in held_after and track not in one.account_dates
-        },
+        own_dated=own_dated,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
