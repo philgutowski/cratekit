@@ -1,0 +1,190 @@
+name = "r3398"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_an_addition_as_before"
+description = "_left_of_two: a file two releases name is an addition of the one taken off, as before"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_the_track_taken_off_once_more_stays_off",
+    "tests/test_sync_pair_two_releases.py::test_so_it_does_where_the_other_release_went_long_before",
+]
+old = '''
+        and reader.remote.track_offered(track) is True
+    ):
+        return track
+'''
+new = '''
+        and reader.remote.track_offered(track) is True
+    ):
+        return ""
+'''
+
+[[rows]]
+id = "R2_one_release_too"
+description = "_left_of_two: one release's file is left too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_with_one_release_the_file_goes_at_the_first_removal_as_it_did",
+]
+old = '''
+    if held is None or sum(content_id in named for named in held.matched.values()) < 2:
+'''
+new = '''
+    if held is None or sum(content_id in named for named in held.matched.values()) < 1:
+'''
+
+[[rows]]
+id = "R3_a_left_file_forgotten"
+description = "_left_of_two: a file a sync left is asked for again at the next"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_so_it_does_past_syncs_that_write_another_track",
+]
+old = '''
+        if track in ("", one) and one not in listed and set(its) <= set(left):
+            return one
+'''
+new = '''
+        if track in ("", one) and one not in listed and set(its) <= set(left):
+            return ""
+'''
+
+[[rows]]
+id = "R4_a_left_file_put_in_again"
+description = "_left_of_two: a file left stays left though a person put it in again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_person_s_later_word_wins",
+]
+old = '''
+        if track in ("", one) and one not in listed and set(its) <= set(left):
+'''
+new = '''
+        if track in ("", one) and one not in listed:
+'''
+
+[[rows]]
+id = "R5_a_left_file_listed"
+description = "_left_of_two: a file left stays left though its track is on the account again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_person_s_later_word_wins",
+]
+old = '''
+        if track in ("", one) and one not in listed and set(its) <= set(left):
+'''
+new = '''
+        if track in ("", one) and set(its) <= set(left):
+'''
+
+[[rows]]
+id = "R6_a_short_list"
+description = "_left_of_two: a short list says a person took it off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_list_tidal_cut_short_says_nothing_of_it",
+]
+old = '''
+        whole
+        and linked is not None
+'''
+new = '''
+        linked is not None
+'''
+
+[[rows]]
+id = "R7_a_swap"
+description = "_left_of_two: one release changed for the other on the account leaves the file without its track"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_one_release_changed_for_the_other_on_tidal_relinks_the_file",
+]
+old = '''
+        and {track, *beside} <= {*(held.account or ())}
+'''
+new = '''
+        and {track} <= {*(held.account or ())}
+'''
+
+[[rows]]
+id = "R8_the_first_there_then"
+description = "_left_of_two: the file the link names at the last whole sync does not count"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_with_the_first_there_at_the_last_sync_the_file_goes_as_it_did",
+]
+old = '''
+        and linked not in {*rows, *(member.content_id for member in then)}
+'''
+new = '''
+        and linked not in rows
+'''
+
+[[rows]]
+id = "R9_a_file_put_in_since"
+description = "_left_of_two: a file put in since the last whole sync is left"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_person_s_later_word_wins",
+]
+old = '''
+        and set(its) <= {member.row_id for member in then}
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R10_kept_off"
+description = "_left_of_two: a track Tidal withdrew and offers again is one a person took off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_track_tidal_withdrew_and_offers_again_is_no_removal_as_it_was",
+]
+old = '''
+        and track not in held.kept_off
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R11_withdrawn"
+description = "_left_of_two: a track Tidal withdrew is one a person took off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_track_tidal_withdrew_and_offers_again_is_no_removal_as_it_was",
+]
+old = '''
+        and reader.remote.track_offered(track) is True
+    ):
+'''
+new = '''
+    ):
+'''
+
+[[rows]]
+id = "R12_listed"
+description = "_left_of_two: a track the account lists is one taken off"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_two_releases.py::test_a_person_s_later_word_wins",
+]
+old = '''
+        and track not in listed
+        and {track, *beside} <= {*(held.account or ())}
+'''
+new = '''
+        and {track, *beside} <= {*(held.account or ())}
+'''

@@ -476,8 +476,8 @@ class Pair:
     #: whose file merely imported again reads the same (R-3112). Replaced by each snapshot.
     put_in: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     #: R-3384. The memberships a sync left in rekordbox when the account lost their track and another
-    #: file of the recording, read as that track, was taken out: by the track's remote identifier, each
-    #: with the ISRC its file had. Replaced by each snapshot.
+    #: file of the recording, read as that track, was taken out, or was out already (R-3398): by the track's
+    #: remote identifier, each with the ISRC its file had. Replaced by each snapshot.
     files_left: Mapping[str, Mapping[str, str]] = field(default_factory=lambda: MappingProxyType({}))
     #: R-3281. Each content row a sync took out of rekordbox itself since the snapshot: when that sync
     #: had asked for the account's list that lacked its track, the membership it took out, and once a
