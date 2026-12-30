@@ -164,7 +164,8 @@ def test_the_linked_row_put_beside_it_keeps_it_with_its_track_off_tidal(replaced
 @pytest.mark.parametrize("seven", ("here", "gone", "deleted"))
 @OFF
 def test_a_second_row_of_the_recording_keeps_it(replaced, side, one, seven):
-    """Either may be the track's, one that has left the playlist or the collection since among them."""
+    """Either may be the track's, one that has left the playlist or the collection since among them. With
+    both here and the track off Tidal, both stay and it stays off (R-3384)."""
     _same_isrc(replaced.world, isrc("4"), "7")
     replaced.world.account.catalog["7"] = "t4"
     replaced.puts(*"12397", add=("7",))
@@ -175,8 +176,10 @@ def test_a_second_row_of_the_recording_keeps_it(replaced, side, one, seven):
         replaced.world.sql("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '7'")
     replaced.takes_off(side, one)
     exited(sync())
-    assert "t4" in replaced.provider.members
+    assert ("t4" in replaced.provider.members) is not (side == "account" and seven == "here")
     assert set("4").union("79") & set(replaced.held)
+    if side == "account" and seven == "here":
+        assert set("79") <= set(replaced.held)
 
 
 def test_a_row_deleted_from_the_collection_too_says_nothing(replaced):
