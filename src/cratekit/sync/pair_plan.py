@@ -116,7 +116,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     live = playlist_pair.content(reader.db, recorded.values())
     links = {remote: row for remote, row in recorded.items() if row in live}
     # R-3384. A file left when its track went off the account has no track, its link among them.
-    left_alone = _left_alone(cfg, held, rekordbox, tracks=tracks, unread=unread, links=links)
+    left_alone = _left_alone(
+        reader, held, rekordbox, tracks=tracks, unread=unread, links=links, live=live, whole=short is None
+    )
     links = {remote: row for remote, row in links.items() if row not in left_alone}
     second: dict[str, str] = {}
     made: dict[str, str] = {}
@@ -1840,13 +1842,15 @@ def _members_of(rekordbox: playlist_pair.Playlist) -> dict[str, set[str]]:
 
 
 def _left_alone(
-    cfg: config.Config,
+    reader: _Reader,
     held: Any,
     rekordbox: playlist_pair.Playlist,
     *,
     tracks: Mapping[str, Any],
     unread: Mapping[str, Any],
     links: Mapping[str, str],
+    live: Mapping[str, playlist_pair.Row],
+    whole: bool,
 ) -> dict[str, str]:
     """Each row a sync left here when its track was taken off the account, with that track (R-3384).
 
@@ -1854,21 +1858,55 @@ def _left_alone(
     the ISRC it had, where both read, and the account lists neither that track nor another of the
     recording, by a link or an ISRC. Any other is matched as ever.
     """
-    if held is None or not held.files_left:
+    if held is None:
         return {}
-    its = _members_of(rekordbox)
+    its, rows = _members_of(rekordbox), playlist_pair.by_content(rekordbox.rows)
     codes = {match.isrc_token(one.get("isrc")) for one in tracks.values()}
     codes |= {match.isrc_token(one.isrc) for one in unread.values()}
+    files_left = dict(held.files_left)
+    if whole:
+        files_left.update(_beside_no_linked(reader, held, rows, its, live=live, listed={*tracks, *unread}, codes=codes))
     found = {}
-    for content_id, row in playlist_pair.by_content(rekordbox.rows).items():
-        for track, left in held.files_left.items():
+    for content_id, row in rows.items():
+        for track, left in files_left.items():
             if not its[content_id] <= set(left):
                 continue
-            code = _code(cfg, row)
+            code = _code(reader.cfg, row)
             was = {left[row_id] for row_id in its[content_id]} | {code}
             releases = {track, *(one for one, linked in links.items() if linked == content_id)}
             if len(was - {""}) <= 1 and releases.isdisjoint({*tracks, *unread}) and not codes & (was - {""}):
                 found[content_id] = track
+    return found
+
+
+def _beside_no_linked(
+    reader: _Reader,
+    held: Any,
+    rows: Mapping[str, playlist_pair.Row],
+    its: Mapping[str, Collection[str]],
+    *,
+    live: Mapping[str, playlist_pair.Row],
+    listed: Collection[str],
+    codes: Collection[str],
+) -> dict[str, dict[str, str]]:
+    """The memberships of two files or more of a track a person took off the account, the one its link names not here (R-3384).
+
+    The last whole sync's snapshot has each as a row of no track, that link naming another, so the
+    first would read as an addition. None is taken out. Only files that sync held, whose ISRC is the
+    linked one's still, and a track the service offers: one it withdrew is kept as ever (U1112).
+    """
+    then = {member.row_id for member in held.rekordbox or ()}
+    found = {}
+    for track in set(held.matched).intersection(held.account or ()).difference(listed, held.kept_off):
+        linked = held.links.get(track, "")
+        code = _code(reader.cfg, live[linked]) if linked in live and linked not in rows else ""
+        if not code or code in codes:
+            continue
+        here = [
+            one for one in held.matched[track] if one in rows and its[one] <= then and _code(reader.cfg, rows[one]) == code
+        ]
+        if len(here) > 1 and reader.remote.track_offered(track) is True:
+            found[track] = {row_id: code for one in here for row_id in its[one]}
     return found
 
 

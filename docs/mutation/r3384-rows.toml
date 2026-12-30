@@ -137,29 +137,40 @@ new = '''
 went.get('''
 
 [[rows]]
-id = "R10_isrc_lost"
-description = "_files_left: a file that says no ISRC for one sync loses the one it was left with"
+id = "R10_two_beside_no_linked_one"
+description = "_left_alone: two files with the linked one out of the playlist bring the track back, as before"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_file_left.py::test_one_that_says_no_isrc_now_stays_left",
+    "tests/test_sync_pair_file_left.py::test_two_files_beside_no_linked_one_both_stay_and_the_track_stays_off",
 ]
 old = '''
-_code(cfg, row) or was
-'''
+        if len(here) > 1 and'''
 new = '''
-_code(cfg, row)
-'''
+        if len(here) > 9 and'''
 
 [[rows]]
-id = "R11_track_there_again"
-description = "_record: a file is kept as left though its track is on the account again"
-file = "src/cratekit/sync/pair_write.py"
+id = "R11_withdrawn_by_the_service"
+description = "_beside_no_linked: a track the service withdrew is read as one a person took off"
+file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_file_left.py::test_so_is_the_other_file_put_in_again_and_the_one_left_stays",
+    "tests/test_sync_pair_file_left.py::test_two_whose_track_tidal_withdrew_are_kept_as_withdrawn_as_they_were",
 ]
 old = '''
- for track, rows in one.files_left.items() if track not in held_after},'''
+ and reader.remote.track_offered(track) is True:'''
 new = '''
- for track, rows in one.files_left.items()},'''
+:'''
+
+[[rows]]
+id = "R12_one_put_in_again"
+description = "_beside_no_linked: a file put in again since the last whole sync is one of the two"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_file_left.py::test_one_of_the_two_put_in_again_brings_it_back_as_it_did",
+]
+old = '''
+if one in rows and its[one] <= then and'''
+new = '''
+if one in rows and'''

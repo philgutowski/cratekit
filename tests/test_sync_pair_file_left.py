@@ -35,12 +35,12 @@ from tests.test_sync_pair_two_stops import pair as pair  # noqa: PLC0414
 OFF = ("1", "2", "4")
 
 
-def _beside(pair: Twice) -> None:
-    """9, of 3's recording, stands beside it, synced whole."""
+def _beside(pair: Twice, *more: str) -> None:
+    """9, of 3's recording, stands beside it, synced whole, behind any ``more`` put in already."""
     _another_of_its_recording(pair)
     exited(sync())
     exited(sync())
-    assert pair.held == ["1", "2", "3", "4", "9"] and pair.provider.members == ["t1", "t2", "t3", "t4"]
+    assert pair.held == ["1", "2", "3", "4", *more, "9"] and pair.provider.members == ["t1", "t2", "t3", "t4"]
 
 
 @pytest.fixture
@@ -81,8 +81,9 @@ def test_the_track_put_on_tidal_again_is_on_both(left, when):
     _ends(left, "1", "2", "4")
 
 
+@pytest.mark.parametrize("untitled", (False, True), ids=("read", "unread"))
 @pytest.mark.parametrize("track", ("t3-no-isrc", "t3-again", "t7-linked"))
-def test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track(left, cfg, track):
+def test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track(left, cfg, track, untitled):
     """The track by its id with no ISRC to say so, another release by its ISRC, or one the file's link names."""
     track_id = track.removesuffix("-no-isrc").removesuffix("-linked")
     if track == "t3-no-isrc":
@@ -92,10 +93,13 @@ def test_whatever_says_the_recording_is_on_tidal_gives_the_file_its_track(left, 
     else:
         _edited(cfg, left.account_id, lambda one: one["links"].update(t7="9"))
     left.provider.members.append(track_id)
+    if untitled:
+        left.world.unreadable.add(track_id)
     left.right()
     exited(sync())
     assert left.held == ["1", "2", "4", "9"] and left.provider.members == ["t1", "t2", "t4", track_id]
-    assert not left.pair().files_left
+    # With nothing to write that sync records none, so the gate is what is read.
+    assert _said(exited(sync())) == [] and (untitled or not left.pair().files_left)
 
 
 @pytest.mark.parametrize("synced", (True, False), ids=("a-sync-between", "none-between"))
@@ -156,6 +160,53 @@ def test_so_does_one_put_in_beside_two(four):
     _off_tidal(four)
     _another_of_its_recording(four, "8")
     _ends(four, "1", "2", "4", "9", "8", tidal=("1", "2", "4", "3"))
+
+
+def _two_beside_no_linked(pair: Twice) -> None:
+    """9 and 8, of 3's recording, stand synced whole with 3 taken out, which the track's link still names."""
+    _another_of_its_recording(pair, "8")
+    _beside(pair, "8")
+    _out_of_rekordbox(pair, None)
+    exited(sync())
+    exited(sync())
+    assert sorted(pair.held) == ["1", "2", "4", "8", "9"] and pair.pair().links["t3"] == "3"
+
+
+def test_two_files_beside_no_linked_one_both_stay_and_the_track_stays_off(four):
+    """Neither was read as the track by the last sync's record, so none is taken out."""
+    _two_beside_no_linked(four)
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", "8", "9", tidal=OFF)
+    _back_on_tidal(four, None)
+    _ends(four, "1", "2", "4", "8", "9", tidal=("1", "2", "4", "3"))
+    _off_tidal(four)
+    _ends(four, "1", "2", "4", "8", "9", tidal=OFF)
+
+
+def test_with_a_third_put_in_since_the_track_comes_back_as_it_did(four):
+    _two_beside_no_linked(four)
+    _off_tidal(four)
+    _another_of_its_recording(four, "7")
+    four.puts("1", "2", "4", "8", "9", "7")
+    _ends(four, "1", "2", "4", "8", "9", "7", tidal=("1", "2", "4", "3"))
+
+
+def test_one_of_the_two_put_in_again_brings_it_back_as_it_did(four):
+    _two_beside_no_linked(four)
+    _off_tidal(four)
+    four.puts("1", "2", "4", "8", "9")
+    _out_of_rekordbox(four, None, "9")
+    four.add("9")
+    _ends(four, "1", "2", "4", "8", "9", tidal=("1", "2", "4", "3"))
+
+
+def test_two_whose_track_tidal_withdrew_are_kept_as_withdrawn_as_they_were(four):
+    _two_beside_no_linked(four)
+    _off_tidal(four)
+    four.world.account.withdrawn.add("t3")
+    done = _ends(four, "1", "2", "4", "8", "9", tidal=OFF)
+    assert [one["content_id"] for one in done["data"]["items"] if one["action"] == "withdrawn"] == ["8"]
+    assert four.pair().kept_off == ("t3",) and not four.pair().files_left
 
 
 def test_none_is_left_so_where_tidal_withdrew_the_track(four, monkeypatch):
