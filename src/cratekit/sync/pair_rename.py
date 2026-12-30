@@ -11,6 +11,12 @@ that name too. A twin given its account name back follows again.
 A RENAME IS NOTED ON THE PAIR BEFORE ITS COMMIT (``Pair.naming``), so one that landed in a
 command that then failed or was killed is known for ours by the next plan.
 
+AN OLDER DATABASE PUT BACK GIVES THE TWIN THE NAME IT HAD THEN (R-3336). So each rename keeps
+the twin's row, under the name it had and the one it was given (``Pair.given``), and a twin
+whose row is one of those again follows from that name, kept on the pair with the row's state
+(``Pair.name_state``). THE NAME ALONE NEVER TELLS, since a person may type one Cratekit gave, so
+from then until a sync names the twin any other row is a person's, at a plan and at the write.
+
 Decided once a plan, over every pair, since two twins of one folder may want
 one name. ``write/playlist_pair.py`` writes it, beside the pair's own change.
 
@@ -59,9 +65,13 @@ def decide(
         if pair.naming:
             one.name_landed = pair.naming if landed else ""
         last = twin_name(pair.naming if landed else pair.name)
+        # A NAME AN OLDER DATABASE BROUGHT BACK is ours on the row it came with alone (R-3336).
+        theirs = not landed and (bool(pair.name_state) or _nfc(now) != _nfc(last))
+        if theirs and (state := _brought_back(db, one, pair)):
+            one.name_landed, one.name_state, last, theirs = now, state, now, False
         if not last and _nfc(wanted) == _nfc(now):
             continue
-        if _nfc(now) != _nfc(last) or (not landed and _nfc(now) == _nfc(pair.own_name)):
+        if theirs or (not landed and _nfc(now) == _nfc(pair.own_name)):
             _keep(one, pair, wanted)
         elif _nfc(wanted) != _nfc(now):
             wants[one.target.key] = (playlist_pair.parent_of(db, one.target.rekordbox_id), wanted)
@@ -79,6 +89,16 @@ def decide(
             one.name_refused = why
         else:
             one.change = replace(one.change, named=one.rekordbox_name, rename=wanted)
+
+
+def _brought_back(db: Any, one: PairPlan, pair: Any) -> str:
+    """The state of the twin's row where it is one kept under a name of Cratekit's, or ``""``.
+
+    NEVER ON A PAIR THAT KEEPS A PERSON'S NAME, who named the twin after whatever is kept of it.
+    Not asked of :attr:`Pair.forgotten`, which the first sync clears, the name refused or not.
+    """
+    row = playlist_pair.row_state(db, one.target.rekordbox_id)
+    return row[1] if row in pair.given and not pair.own_name else ""
 
 
 def refusal(name: str, beside: Collection[str]) -> str:
@@ -116,7 +136,7 @@ def remember(store: Any, pairs: Sequence[PairPlan]) -> None:
         if one.name_own:
             store.named(one.target.account_id, name=one.name, own=one.name_own)
         elif one.name_landed:
-            store.named(one.target.account_id, name=one.name_landed)
+            store.named(one.target.account_id, name=one.name_landed, state=one.name_state)
         elif one.name_landed is not None:
             store.naming(one.target.account_id, "")
 
@@ -131,7 +151,7 @@ def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
     if not one.change.rename:
         yield
         return
-    store.naming(one.target.account_id, one.name)
+    store.naming(one.target.account_id, one.name, given=_given(db, one, one.change.named))
     try:
         yield
     except BaseException:
@@ -139,7 +159,13 @@ def noted(store: Any, db: Any, one: PairPlan) -> Iterator[None]:
             if playlist_pair.name_of(db, one.target.rekordbox_id) == one.change.named:
                 store.naming(one.target.account_id, "")
         raise
-    store.named(one.target.account_id, name=one.name)
+    store.named(one.target.account_id, name=one.name, given=_given(db, one, one.change.rename))
+
+
+def _given(db: Any, one: PairPlan, name: str) -> tuple[tuple[str, str], ...]:
+    """The twin's row while it carries ``name``, one Cratekit gave it, as the pair keeps it, or none."""
+    now, state = playlist_pair.row_state(db, one.target.rekordbox_id)
+    return ((now, state),) if state and now == name else ()
 
 
 def items(one: PairPlan) -> list[dict[str, str]]:
@@ -206,7 +232,8 @@ def moved(db: Any, one: PairPlan) -> str:
     now = playlist_pair.name_of(db, one.target.rekordbox_id)
     if now == one.change.rename:
         return "already has the name the plan gives it"
-    if now != one.change.named:
+    state = one.name_state
+    if now != one.change.named or state and state != playlist_pair.row_state(db, one.target.rekordbox_id)[1]:
         return "was renamed in rekordbox since the plan, which renames it"
     why = refusal(one.change.rename, playlist_pair.names_beside(db, one.target.rekordbox_id))
     return f"cannot be renamed as the plan read, since {why}" if why else ""

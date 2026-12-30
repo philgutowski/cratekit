@@ -2382,6 +2382,8 @@ settles it.
 
 **Closes when:** a twin whose pair says `forgotten` and holds no `own_name` follows its account playlist's name at the next sync, on the gate and rehearsed like any rename, driven after `crate restore run` and after a copy put back by hand. A name a person gave still stands: one kept as `own_name` before the restore, and one typed between the restore and that sync, which the pair can tell only if it also keeps the names Cratekit gave the twin before. An issue: the product says something false, that a person gave the name (METHOD's board bar, b).
 
+**Closed 2026-12-30, #2084.** Each rename keeps the twin's row under the name it had and the one it was given, with the number and the time stamped on it (`Pair.given`), and a twin whose row is again one of those follows (`pair_rename.decide`, `docs/restart/r3336.md`). `Pair.forgotten` is not read, since the first sync clears it.
+
 ---
 
 ## R-3337. A custom playlist twin whose Tidal playlist was renamed before a sync that ran without U1238 keeps its old name until it is given the new one by hand
