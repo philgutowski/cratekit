@@ -3417,7 +3417,7 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** a track so matched has its file named by the record, or the removal is read without it, so the track taken off Tidal stays off. An issue: ordinary syncs undo what a person removed, each time.
 
-**Closed 2026-12-30, #2123.** A whole sync begins the record of a track the account did not hold at the last whole sync from the row it is read as (`pair_write._back_since`), so the file is named, and either taken off stays off both sides. A pair an older version left in this state is as it was until its file is taken out and put in again, and so is R-3316, where nothing says when the file went in (`docs/restart/r3409.md`).
+**Closed 2026-12-31, #2123.** A whole sync begins the record of a track the account did not hold at the last whole sync from the row it is read as (`pair_write._back_since`), so the file is named, and either taken off stays off both sides. A pair an older version left in this state is as it was until its file is taken out and put in again, and so is R-3316, where nothing says when the file went in (`docs/restart/r3409.md`).
 
 ---
 
