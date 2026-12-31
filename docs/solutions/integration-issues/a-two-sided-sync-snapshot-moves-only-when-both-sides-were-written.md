@@ -548,7 +548,9 @@ now writes it down (`pairs.Pair.matched`): every row read as each track's, each 
 with its collection row's UUID, and a removal is read only where one is named alone. EVERY ROW AND NOT THE CHOSEN ONE,
 or the row the sync did not choose is forgotten as its file changes. It is begun only from the row the link names, since
 a record made up from an unknown start is the same guess, and a sync that stops or skips a side adds to it, since what it
-read is not read again. The guards on today's ISRCs stay: the record only narrows them. The lesson is to record a past
+read is not read again. One start is known with no link to say it: a track the account did not hold at the last whole sync
+had no row then, so the row it is read as now is its first (`pair_write._back_since`, R-3409, 2026-12-31). The link goes on naming
+the file that left with the track, so without that a file put in later was never named, and every removal after was undone. The guards on today's ISRCs stay: the record only narrows them. The lesson is to record a past
 fact when it is known and never to infer it later from facts that can change.
 
 The two readings are kept apart (`Base.order`), since the one

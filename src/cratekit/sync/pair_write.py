@@ -155,7 +155,7 @@ def _record(
     matched: dict[str, dict[str, str]] = {}
     if whole and (held := store.get(one.target.account_id)) is not None:
         order_told = _order_told(one, held, account_after, rekordbox_after, told=told or held.order_told)
-        matched = _matched_now(one, held, rekordbox_after)
+        matched = _matched_now(one, held, rekordbox_after, back=_back_since(one, held, account_after))
         if one.unread:
             owed = _owed_places(one, account_after, rekordbox_after, links={**held.links, **one.links})
     recorded = store.record(
@@ -197,25 +197,39 @@ def _record(
 
 
 def _matched_now(
-    one: PairPlan, held: Any, rekordbox_after: Sequence[playlist_pair.Row]
+    one: PairPlan, held: Any, rekordbox_after: Sequence[playlist_pair.Row], *, back: Collection[str] = ()
 ) -> dict[str, dict[str, str]]:
     """Each account track's rows in the rekordbox side recorded now, those its record named among them (R-3195).
 
     A TRACK WITH NO RECORD BEGINS ONE ONLY FROM THE ROW ITS LINK NAMES: any other may be a second row
-    of its recording, the first unread now. A row now another under the same id is read anew.
+    of its recording, the first unread now. But for one of ``back`` (:func:`_back_since`), which had none
+    then. A row now another under the same id is read anew.
     """
     after = {row.content_id for row in rekordbox_after}.intersection(one.row_marks)
     links = {**held.links, **one.links}
     found = {}
     for track in {*held.matched, *one.rows_for}:
         was = held.matched.get(track, {})
-        if not was and links.get(track) not in after:
+        if not was and links.get(track) not in after and track not in back:
             continue
         kept = [row for row, mark in was.items() if one.row_marks.get(row) == mark]
         rows = {row: one.row_marks[row] for row in (*kept, *one.rows_for.get(track, ())) if row in after}
         if rows:
             found[track] = rows
     return found
+
+
+def _back_since(one: PairPlan, held: Any, account: Sequence[str]) -> set[str]:
+    """The tracks of ``account`` it did not hold at the last whole sync, each with a row read as it now (R-3409).
+
+    It had no row then, so the row it is read as is the first, though its link names one that left with it
+    before. NONE WITH NO SNAPSHOT OF REKORDBOX, as after an older database is put back: a row there may be from
+    before (R-3316). Nor one no row is read as, whose files may be another release's.
+    """
+    if held.rekordbox is None:
+        return set()
+    new = set(account).difference(held.account or ())
+    return {track for track in new if pair_model.remote_key(track) in one.content_of}
 
 
 def keep_rows_read(cfg: config.Config, planned: Iterable[PairPlan]) -> None:
