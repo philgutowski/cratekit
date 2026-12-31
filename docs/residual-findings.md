@@ -3393,7 +3393,11 @@ The other way, a row a person did place there goes to Tidal's place, as before R
 
 **Closes when:** the file left keeps its place when its track comes back for another file. An issue, since ordinary syncs reach it, though only the order is changed.
 
-**Closed 2026-12-31, #2122,** for a playlist under GIG READY. The cause is `pair_plan.plan_pair`'s match, which gives a track to the first of its files in the playlist, here the file left, so the merge put that file at the track's place on Tidal. `pair_plan._stands_at` reads from the last whole sync which file stands at that place, for the order alone; the file left stays where it was, with one release or two (`docs/restart/r3407.md`). After a skipped side or a short list, and in any other playlist, it is ordered as before, each a residual of its own.
+**Traced and not cured, 2026-12-31, #2122.** The cause is the match in `pair_plan.plan_pair`: a track goes to the first of its files in the playlist, here the file left, so the merge puts that file where the track stands on Tidal, which is the place of the file added. The cure tried read from the last whole sync which file stands at the track's place, and gave the merge the two files under each other's key, for the order alone. Two review rounds found it worse than the fault, by whole syncs alone:
+- each condition it asked put the move off to the first sync that broke it, such as the track's first file put in again or a track Tidal lists and does not name;
+- with fewer conditions it took a second file standing just ahead of the first for the one at the place. 1, 2, 9, 3, 4 with 3 moved first by hand reached Tidal a sync late, and with 4 moved on Tidal between, the person's move of 3 was undone for good;
+- outside GIG READY, whose Tidal order is not written, an order made by hand held for one sync and was undone at the next.
+And the order says which file a later removal takes, so any cure of the order can change that. What it would need is a record of which file the track came back for, kept by the sync that puts it there, rather than one read from the order. The code tried is at `8cf70489b` on `cloud/2122-left-file-keeps-its-place`. The end as it stands loses no file or track and moves one file once.
 
 ---
 

@@ -680,8 +680,6 @@ class PairPlan:
     names: dict[str, Named] = field(default_factory=dict)
     #: Remote id to content id for every key the plan resolved.
     content_of: dict[str, str] = field(default_factory=dict)
-    #: R-3407. The content id at the place of a key in the order, where it is not the one the key is read as.
-    stands_at: dict[str, str] = field(default_factory=dict)
     #: R-3195. The rows of the playlist read as each account track's now, by remote id, the one its
     #: link names among them whether or not it stands there; and the UUID of each of those rows.
     rows_for: dict[str, tuple[str, ...]] = field(default_factory=dict)

@@ -1262,16 +1262,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 reads=(),
                 held_then=held_then if judging and places_unread and short is None else frozenset(listed_as),
             )
-    # R-3407. FOR THE ORDER ALONE, never for which tracks and files each side keeps.
-    stands_at: dict[str, str] = {}
-    ordering, placed_keys = base, tuple(rekordbox_keys)
-    if base is not None and order_kept and based_on is None and judged is None and short is None:
-        stands_at = _stands_at(
-            base, second, content_of=content_of, listed=frozenset(account_keys).difference(taken_off)
-        )
-        ordering, placed_keys = _placed_by(base, rekordbox_keys, stands_at, content_of=content_of)
     merged = pair_merge.merge(
-        ordering,
+        base,
         pair_merge.Side(
             tuple(account_keys),
             frozenset(account_readded),
@@ -1281,7 +1273,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             newer=unread_newer,
         ),
         pair_merge.Side(
-            placed_keys,
+            tuple(rekordbox_keys),
             frozenset(readded),
             added_at=rekordbox_added,
             removed_at=rekordbox_removed,
@@ -1375,7 +1367,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         else:
             acquire[remote_id] = dict(tracks[remote_id])
     order = tuple(
-        stands_at.get(key, content_of[key]) for key in merged.order if key in rekordbox_held and key in content_of
+        content_of[key] for key in merged.order if key in rekordbox_held and key in content_of
     )
     change = playlist_pair.Change(
         playlist_id=rekordbox.playlist_id,
@@ -1534,7 +1526,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         links=made,
         names=names,
         content_of=content_of,
-        stands_at=stands_at,
         rows_for=rows_for,
         files_left=_files_left(
             cfg, held, rekordbox, left_alone, second, content_of=content_of, gone=frozenset(merged.remove_rekordbox)
@@ -1981,43 +1972,6 @@ def _left_of_two(
     ):
         return track
     return ""
-
-
-def _stands_at(
-    base: pair_merge.Base, second: Mapping[str, str], *, content_of: Mapping[str, str], listed: Collection[str]
-) -> dict[str, str]:
-    """The file at the place of each key, where the track of one left without it is back for another (R-3407).
-
-    The match gives a track to the first of its files in the playlist, though the place the account has it
-    at is that of the file it came back for, and the first would be moved there. THE LAST WHOLE SYNC SAYS
-    WHICH FILE THAT IS: the first with the same tracks before it as the track has on the account. Where none
-    has, the first is moved as before.
-    """
-    found: dict[str, str] = {}
-    beside = set(base.account).intersection(base.rekordbox)
-    for track in set(second.values()):
-        key = remote_key(track)
-        if key not in base.account or key not in listed:
-            continue
-        files = {row_key(row): row for row in (content_of[key], *(row for row, one in second.items() if one == track))}
-        before = beside.intersection(base.account[: base.account.index(key)])
-        for at, one in enumerate(base.rekordbox):
-            if one in files and beside.intersection(base.rekordbox[:at]) == before:
-                found |= {one: content_of[key], key: files[one]}
-                break
-    return found
-
-
-def _placed_by(
-    base: pair_merge.Base, keys: Sequence[str], stands_at: Mapping[str, str], *, content_of: Mapping[str, str]
-) -> tuple[pair_merge.Base, tuple[str, ...]]:
-    """``base`` and rekordbox's ``keys``, each file of ``stands_at`` under the key whose place it is at (R-3407)."""
-    if not stands_at:
-        return base, tuple(keys)
-    # The track's key last, where the file it is read as is the one at its place.
-    placed = {row: key for key, row in stands_at.items()}
-    stood = tuple(placed.get(key.removeprefix(row_key("")), key) for key in base.rekordbox)
-    return replace(base, order=replace(base, rekordbox=stood)), tuple(placed.get(content_of[key], key) for key in keys)
 
 
 def _files_left(
