@@ -3457,8 +3457,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   is taken out and the other stays, in rekordbox only, and the track stays off Tidal (R-3384). The gate names that file each
   time among those with no match on Tidal, saying its track was taken off. Put the track on Tidal again, or take that file
   out and put it in again, and both sides have it. Add another file of the recording instead and the track is back on Tidal
-  for that one, the file left keeping its place in the playlist (R-3407); a sync that skips a side or finds Tidal's list short
-  soon after may still move it once. A file you put in beside the first since that sync is an addition of
+  for that one, the file left keeping its place in a playlist under GIG READY (R-3407); a sync that skips a side or finds Tidal's
+  list short soon after may still move it, and in any other playlist the next sync moves it behind the file added. Take the
+  track off again once the file it was first matched to is deleted from the collection or back in the playlist, and the file
+  that stands first of the others goes with it. A file you put in beside the first since that sync is an addition of
   yours, so the track goes back on Tidal for it. Where two files stood, a sync that skips Tidal or stops, coming first after you take the track
   off, still has both taken out by the next one, while a second copy of either put in after that stays with the track
   (R-3393); and a second copy of either that a sync skipping rekordbox saw before that may bring the track back once. Where the file the track was first matched to is out of the

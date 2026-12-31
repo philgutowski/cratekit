@@ -18,40 +18,59 @@ new = '''
 '''
 
 [[rows]]
-id = "R2_only_one_file_at_the_place"
-description = "_stands_at: a second file at the track's place is a doubt"
+id = "R2_any_pair"
+description = "plan_pair: a pair whose Tidal order is never written is asked too"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
-tests = ["tests/test_sync_pair_left_place.py::test_so_it_does_with_one_more_file_of_its_recording_behind_it"]
+tests = [
+    "tests/test_sync_pair_left_place.py::test_a_pair_whose_tidal_order_is_never_written_ends_as_it_did",
+]
 old = '''
-        if there and there[0] != rows[0]:
+    if base is not None and order_kept and based_on is None and judged is None and short is None:
 '''
 new = '''
-        if len(there) == 1 and there[0] != rows[0]:
+    if base is not None and based_on is None and judged is None and short is None:
 '''
 
 [[rows]]
-id = "R3_the_snapshot_order_by_what_is_read"
-description = "_placed_by: the last whole sync's order keeps the keys it was read by"
+id = "R3_after_a_skipped_side"
+description = "plan_pair: the place is read where the order is judged by another base"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_so_does_the_sync_after_one_that_skipped_rekordbox",
+]
+old = '''
+    if base is not None and order_kept and based_on is None and judged is None and short is None:
+'''
+new = '''
+    if base is not None and order_kept and based_on is None and short is None:
+'''
+
+[[rows]]
+id = "R4_a_short_list"
+description = "plan_pair: the place is read beside a short list"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_a_short_list_orders_it_as_it_did",
+]
+old = '''
+    if base is not None and order_kept and based_on is None and judged is None and short is None:
+'''
+new = '''
+    if base is not None and order_kept and based_on is None and judged is None:
+'''
+
+[[rows]]
+id = "R5_the_order_written_by_what_is_read"
+description = "plan_pair: the order written puts the file the track is read as at its place"
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
     "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
-    "tests/test_sync_pair_left_place.py::test_an_order_made_on_tidal_is_carried_over",
+    "tests/test_sync_pair_left_place.py::test_so_it_does_past_a_sync_that_writes_another_track",
 ]
-old = '''
-    return replace(base, order=replace(order, rekordbox=stood)), tuple(placed.get(content_of[key], key) for key in keys)
-'''
-new = '''
-    return base, tuple(placed.get(content_of[key], key) for key in keys)
-'''
-
-[[rows]]
-id = "R4_the_order_written_by_what_is_read"
-description = "plan_pair: the order written puts the file the track is read as at its place"
-file = "src/cratekit/sync/pair_plan.py"
-surface = "user"
-tests = ["tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place"]
 old = '''
         stands_at.get(key, content_of[key]) for key in merged.order if key in rekordbox_held and key in content_of
 '''
@@ -60,11 +79,90 @@ new = '''
 '''
 
 [[rows]]
-id = "R5_the_sides_never_told_alike"
+id = "R6_a_track_not_held_then"
+description = "_stands_at: a track the last whole sync did not hold is looked for in it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_a_track_put_on_tidal_again_by_hand_takes_the_first_of_the_two_as_it_did",
+]
+old = '''
+        if key not in base.account or key not in listed:
+'''
+new = '''
+        if key not in listed:
+'''
+
+[[rows]]
+id = "R7_a_track_off_tidal_now"
+description = "_stands_at: a track Tidal lists no more still has a place"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_of_two_files_of_its_recording_the_one_that_stands_first_leaves_with_it",
+]
+old = '''
+        if key not in base.account or key not in listed:
+'''
+new = '''
+        if key not in base.account:
+'''
+
+[[rows]]
+id = "R8_the_first_file_is_the_one"
+description = "_stands_at: the first file is at the place, whatever stands before it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
+]
+old = '''
+            if one in files and beside.intersection(base.rekordbox[:at]) == before:
+'''
+new = '''
+            if one in files:
+'''
+
+[[rows]]
+id = "R9_the_last_file_at_the_place"
+description = "_stands_at: of two files at the place the last is taken"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_so_it_does_with_one_more_file_of_its_recording_behind_it",
+]
+old = '''
+                break
+    return found
+'''
+new = '''
+    return found
+'''
+
+[[rows]]
+id = "R10_the_snapshot_by_what_is_read"
+description = "_placed_by: the last whole sync's order keeps the keys it was read by"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_left_place.py::test_an_order_made_in_rekordbox_is_carried_over",
+    "tests/test_sync_pair_left_place.py::test_so_is_one_more_made_after_it",
+]
+old = '''
+    return replace(base, order=replace(base, rekordbox=stood)), tuple
+'''
+new = '''
+    return base, tuple
+'''
+
+[[rows]]
+id = "R11_the_sides_never_told_alike"
 description = "_stand_as: the sides are compared by what each file is read as"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
-tests = ["tests/test_sync_pair_left_place.py::test_so_it_does_past_a_sync_that_writes_another_track"]
+tests = [
+    "tests/test_sync_pair_left_place.py::test_so_it_does_past_a_sync_that_writes_another_track",
+]
 old = '''
 in {**one.content_of, **one.stands_at}.items()}
 '''

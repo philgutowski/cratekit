@@ -796,8 +796,12 @@ Which file a track is READ AS and which file stands at its PLACE are two questio
 recording added later brings the track back, and the match gives it to the first of its files in the playlist, the one left, so
 the order moved that one to where the track is on the account. The last whole sync answers the second question: the file at the
 track's place is the first with the same tracks before it as the track had on the account (`pair_plan._stands_at`). The merge
-orders the two under each other's key and nothing else reads it. Changing what the match reads as the track was not tried, since the
-files each side keeps follow from it. Only with a file ahead of that one, so any other history is ordered as it was.
+orders the two under each other's key, and the order the write leaves is compared by the same keys (`pair_write._stand_as`), or the
+snapshot would say the sides differ. The first build asked more: that no file had come back since, that nothing was unread, that the
+file was not already first. Each such condition put the move off to the first sync that broke it, later than with no cure at all, so
+all went. It asks only for a pair whose Tidal order is written, since elsewhere the snapshot is taken with the sides apart and an
+order made by hand held for one sync alone. Changing what the match reads as the track was not tried, since the files each side keeps
+follow from it. The order alone still says which file a later removal takes, the first in the playlist.
 
 ## And an addition is asked of the track, never of the row that carries it (R-3354, 2026-12-30)
 
