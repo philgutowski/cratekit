@@ -1,4 +1,4 @@
-"""R-3395, R-3406: a row a person puts in after its track was taken off Tidal, for the first time or again, stays past
+"""R-3395, R-3406, R-3411: a row a person puts in after its track was taken off Tidal, for the first time or again, stays past
 a sync that could not say so, its Tidal list short of the count or Tidal not saying whether it still offers the track.
 D1 applies."""
 
@@ -295,3 +295,109 @@ def test_one_put_in_again_that_another_release_names_too_ends_as_it_did(released
     released_twice.world.account.offer_unknown.add("t6")
     _blind(released_twice, why, skipped)
     assert len(_seen_of_nine(released_twice)) == 2
+
+
+@pytest.fixture
+def six_gone(released_twice) -> Twice:
+    """``t6`` and 6, another release of 3's recording, taken out: at the last whole sync neither side had it."""
+    released_twice.takes_off("account", "6")
+    _out_of_rekordbox(released_twice, None, "6")
+    _ends(released_twice, "1", "2", "3", "4")
+    assert set(released_twice.pair().matched["t6"]) == {"3"}
+    return released_twice
+
+
+def _nine_in_and_again(pair: Twice, *, skipped: str = "rekordbox") -> None:
+    """:func:`_nine_seen_then_again`, 9 of the recording from the first and last each time."""
+    _out_of_rekordbox(pair, None)
+    pair.add("9")
+    _skipping(skipped)
+    pair.right()
+    _off_tidal(pair)
+    _out_of_rekordbox(pair, None, "9")
+    pair.add("9")
+
+
+def _has(pair: Twice, *of_the_recording: str) -> None:
+    """After two whole syncs, those files and tracks of the recording and no other."""
+    for _ in range(2):
+        exited(sync())
+        pair.right()
+    named = {"3", "6", "7", "9", "t3", "t6"}
+    assert named.intersection((*pair.held, *pair.provider.members)) == set(of_the_recording)
+
+
+@BLIND
+@pytest.mark.parametrize("withdrawn", (False, True), ids=("taken-off", "withdrawn"))
+def test_so_does_one_put_in_again_where_another_release_has_left_both_sides(released_twice, why, skipped, withdrawn):
+    """R-3411: nothing says 9 was put in for that one, though its ISRC reads as it too. The track is off again once
+    more, 9 left without it as where every sync could say."""
+    if withdrawn:
+        released_twice.world.account.withdrawn.add("t6")
+    released_twice.takes_off("account", "6")
+    _out_of_rekordbox(released_twice, None, "6")
+    _ends(released_twice, "1", "2", "3", "4")
+    _nine_in_and_again(released_twice)
+    _blind(released_twice, why, skipped)
+    assert "9" in released_twice.pair().matched["t6"] and len(_seen_of_nine(released_twice)) == 1
+    _has(released_twice, "9", "t3")
+    _off_tidal(released_twice)
+    _has(released_twice, "9")
+
+
+@pytest.mark.parametrize("since", ("nothing", "listed", "put-on-and-off", "put-in", "seen-in"))
+def test_not_where_that_release_was_put_back_since(six_gone, since):
+    """On Tidal or in rekordbox, there still or not: 9 may have gone in for it, and ends as it did."""
+    if since == "put-on-and-off":
+        six_gone.provider.members.append("t6")
+        six_gone.puts("1", "2", "4", "3", "8", add=("8",))
+    elif since == "seen-in":
+        six_gone.add("6")
+    _nine_in_and_again(six_gone, skipped="account" if since == "seen-in" else "rekordbox")
+    if since == "listed":
+        six_gone.provider.members.append("t6")
+    elif since == "put-on-and-off":
+        assert "t6" in six_gone.pair().left
+        six_gone.takes_off("account", "6")
+    elif since == "put-in":
+        six_gone.add("6")
+    elif since == "seen-in":
+        _out_of_rekordbox(six_gone, None, "6")
+    _blind(six_gone, "short", None)
+    assert len(_seen_of_nine(six_gone)) == (1 if since == "nothing" else 2)
+    _has(six_gone, *{"nothing": ("9", "t3"), "listed": ("6", "t6"), "put-in": ("6", "t6")}.get(since, ()))
+
+
+@pytest.mark.parametrize("there", ("both-sides", "file-left"))
+def test_nor_where_it_was_on_a_side_at_the_last_whole_sync(released_twice, there):
+    """By another file than the one its link names, taken out since."""
+    if there == "file-left":
+        released_twice.takes_off("account", "6")
+    released_twice.add("7")
+    if there == "both-sides":
+        _out_of_rekordbox(released_twice, None, "6")
+    _has(released_twice, "3", "7", "t3", "t6")
+    if there == "file-left":
+        released_twice.takes_off("account", "6")
+        _has(released_twice, "3", "7", "t3")
+        assert list(released_twice.pair().files_left) == ["t6"]
+    _nine_in_and_again(released_twice, skipped="account")
+    _out_of_rekordbox(released_twice, None, "7")
+    if there == "both-sides":
+        released_twice.takes_off("account", "6")
+    _blind(released_twice, "short", None)
+    assert len(_seen_of_nine(released_twice)) == 2
+    _has(released_twice)
+
+
+@BLIND
+def test_nor_does_one_never_taken_out_stay_there_with_a_second_copy(six_gone, why, skipped):
+    """As with one release: 9 was seen beside its track, and both copies leave with it."""
+    _out_of_rekordbox(six_gone, None)
+    six_gone.add("9")
+    _skipping("rekordbox")
+    six_gone.right()
+    _off_tidal(six_gone)
+    six_gone.add("9")
+    _blind(six_gone, why, skipped)
+    _has(six_gone)
