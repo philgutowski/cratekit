@@ -68,7 +68,6 @@ description = "plan_pair: the order written puts the file the track is read as a
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
     "tests/test_sync_pair_left_place.py::test_so_it_does_past_a_sync_that_writes_another_track",
 ]
 old = '''
@@ -114,7 +113,7 @@ description = "_stands_at: the first file is at the place, whatever stands befor
 file = "src/cratekit/sync/pair_plan.py"
 surface = "user"
 tests = [
-    "tests/test_sync_pair_left_place.py::test_the_file_left_keeps_its_place",
+    "tests/test_sync_pair_left_place.py::test_the_track_follows_the_first_of_two_files_put_ahead_of_it_as_it_did",
 ]
 old = '''
             if one in files and beside.intersection(base.rekordbox[:at]) == before:
