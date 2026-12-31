@@ -317,11 +317,12 @@ def _tracks_of(one: PairPlan, held: Any) -> dict[str, set[str]]:
 
 
 def _left_both(one: PairPlan, held: Any) -> set[str]:
-    """The tracks neither side had at the last whole sync nor any since, so no row went in for one (R-3411).
+    """The tracks neither side had at the last whole sync, with nothing kept of one since, so no row went in for one (R-3411).
 
     A link outlasts its track, so a file of another release still reads as such a one's by its ISRC. The snapshot of
     the account holds one the service withdrew, and ``files_left`` one whose file a sync left in rekordbox. WHAT A
     PERSON PUT BACK SINCE is there: listed or left on the account, or its linked row in rekordbox now or as a sync saw.
+    One put back and gone again that no sync kept a word of reads as left, and the track beside it comes back once.
     """
     account = {*(held.account or ()), *(held.left or ()), *one.account_listed, *held.files_left}
     rows = {row for row, _row_id in one.rekordbox_before} | {member.content_id for member in held.stood or ()}

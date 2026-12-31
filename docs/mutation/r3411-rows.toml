@@ -35,7 +35,7 @@ new = '''
 
 [[rows]]
 id = "R3_not_the_account_then"
-description = "_left_both: a release the account held at the last whole sync has left"
+description = "_left_both: a release the account held at the last whole sync by another file than its linked one has left"
 file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = [
@@ -44,7 +44,8 @@ tests = [
 old = '''
     account = {*(held.account or ()), *(held.left or ())'''
 new = '''
-    account = {*(held.left or ())'''
+    then = {member.content_id for member in held.rekordbox or ()}
+    account = {*(one_id for one_id in held.account or () if held.links.get(one_id) in then), *(held.left or ())'''
 
 [[rows]]
 id = "R4_not_left_there_since"
