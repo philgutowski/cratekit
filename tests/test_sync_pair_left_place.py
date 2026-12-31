@@ -124,6 +124,14 @@ def test_an_order_made_in_rekordbox_is_carried_over(back, order, tidal):
     _ends(back, *order, tidal=tuple(tidal))
 
 
+def test_so_is_one_more_made_after_it(back):
+    """8 stands ahead of 9 by then, and 8 put anywhere else was put back."""
+    _moves(back, *"812495")
+    _ends(back, *"812495", tidal=tuple("31245"))
+    _moves(back, *"128495")
+    _ends(back, *"128495", tidal=tuple("12345"))
+
+
 def test_an_order_made_on_tidal_is_carried_over(back):
     """8 goes where ``t3`` was put, and 9 stays behind the track it follows."""
     back.provider.members[:] = ["t3", "t2", "t1", "t4", "t5"]
@@ -137,12 +145,12 @@ def test_taken_off_tidal_again_both_files_stay_where_they_are(back):
     _ends(back, *ROWS, tidal=TIDAL[:-1])
 
 
-@pytest.mark.parametrize("out", ("8", "9"))
-def test_one_of_the_two_taken_out_leaves_the_other_with_the_track_as_it_did(back, out):
-    _out_of_rekordbox(back, None, out)
-    back.right()
-    exited(sync())
-    assert sorted(back.held) == sorted({*ROWS} - {out}) and sorted(back.provider.members) == ["t1", "t2", "t3", "t4", "t5"]
+@pytest.mark.parametrize("out, order, tidal", (("8", "12495", "12435"), ("9", "12458", "12453")))
+def test_with_one_of_the_two_taken_out_the_track_goes_where_the_other_is(kept, out, order, tidal):
+    """As before where 8 is taken out ahead of the sync that moved 9."""
+    _out_of_rekordbox(kept, None, out)
+    _moves(kept, *order)
+    _ends(kept, *order, tidal=tuple(tidal))
 
 
 @pytest.mark.parametrize("first", ("gone", "back"))

@@ -1990,8 +1990,8 @@ def _stands_at(
 
     The match gives a track to the first of its files in the playlist, though the place the account has it
     at is that of the file it came back for, and the first would be moved there. THE LAST WHOLE SYNC SAYS
-    WHICH FILE THAT IS: the first with the same tracks before it as the track has on the account, behind
-    a file of the track that has not, which so was left alone. Any other ends as it is read.
+    WHICH FILE THAT IS: the first with the same tracks before it as the track has on the account. Where none
+    has, the first is moved as before.
     """
     found: dict[str, str] = {}
     beside = set(base.account).intersection(base.rekordbox)
@@ -2001,10 +2001,10 @@ def _stands_at(
             continue
         files = {row_key(row): row for row in (content_of[key], *(row for row, one in second.items() if one == track))}
         before = beside.intersection(base.account[: base.account.index(key)])
-        rows = [one for one in base.rekordbox if one in files]
-        there = [one for one in rows if beside.intersection(base.rekordbox[: base.rekordbox.index(one)]) == before]
-        if there and there[0] != rows[0]:
-            found |= {there[0]: content_of[key], key: files[there[0]]}
+        for at, one in enumerate(base.rekordbox):
+            if one in files and beside.intersection(base.rekordbox[:at]) == before:
+                found |= {one: content_of[key], key: files[one]}
+                break
     return found
 
 
