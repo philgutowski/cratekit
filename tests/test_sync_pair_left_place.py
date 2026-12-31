@@ -11,11 +11,14 @@ from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
 from tests.test_sync_pair_another_row_put_in import released_twice as released_twice  # noqa: PLC0414
+from tests.test_sync_pair_another_row_put_in import unordered as unordered  # noqa: PLC0414
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import isrc, sync
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
+from tests.test_sync_pair_file_left import _beside
 from tests.test_sync_pair_file_left import left as left  # noqa: PLC0414
 from tests.test_sync_pair_order import _reordered
+from tests.test_sync_pair_order_since import gated
 from tests.test_sync_pair_put_back_after_skip import (
     _another_of_its_recording,
     _back_on_tidal,
@@ -24,6 +27,7 @@ from tests.test_sync_pair_put_back_after_skip import (
     _out_of_rekordbox,
 )
 from tests.test_sync_pair_put_back_after_skip import four as four  # noqa: PLC0414
+from tests.test_sync_pair_replaced_moved import _counts_as_listed, _counts_one_more
 from tests.test_sync_pair_two_releases import nine as nine  # noqa: PLC0414
 from tests.test_sync_pair_two_releases import two as two  # noqa: PLC0414
 from tests.test_sync_pair_two_stops import Twice
@@ -41,15 +45,27 @@ def _adds_five(pair: Twice) -> None:
     exited(sync())
 
 
+def _track_back_for_eight(pair: Twice) -> Twice:
+    """5 added behind the file left, 9, then 8, of its recording, behind 5, and the sync that puts ``t3`` on Tidal for it."""
+    _adds_five(pair)
+    _another_of_its_recording(pair, "8")
+    pair.right()
+    exited(sync())
+    assert pair.held == list(ROWS) and pair.provider.members == [f"t{one}" for one in TIDAL]
+    return pair
+
+
 @pytest.fixture
 def back(left) -> Twice:
-    """The card: 5 added behind the file left, 9, then 8, of its recording, behind 5, and the sync that puts ``t3`` on Tidal for it."""
-    _adds_five(left)
-    _another_of_its_recording(left, "8")
-    left.right()
-    exited(sync())
-    assert left.held == list(ROWS) and left.provider.members == [f"t{one}" for one in TIDAL]
-    return left
+    """The card."""
+    return _track_back_for_eight(left)
+
+
+@pytest.fixture
+def kept(back) -> Twice:
+    """And one more whole sync, which moved 9 before."""
+    _ends(back, *ROWS, tidal=TIDAL)
+    return back
 
 
 def _moves(pair: Twice, *order: str) -> None:
@@ -74,6 +90,23 @@ def test_so_it_does_with_one_more_file_of_its_recording_behind_it(back):
     """Which has the same tracks before it, so the first of the two is the one at its place."""
     _another_of_its_recording(back, "7")
     _ends(back, *ROWS, "7", tidal=TIDAL)
+
+
+@pytest.mark.parametrize("order", ("", "912458"), ids=("as-it-was", "9-moved-first"))
+def test_so_it_does_once_the_file_its_track_was_first_matched_to_is_back(kept, order):
+    """3 put in last. The first cure held until then, and that sync moved 9 behind 8."""
+    if order:
+        _moves(kept, *order)
+        _ends(kept, *order, tidal=TIDAL)
+    kept.add("3")
+    _ends(kept, *(order or ROWS), "3", tidal=TIDAL)
+
+
+def test_so_it_does_with_the_file_its_track_came_back_for_taken_out_and_put_in_again(kept):
+    _out_of_rekordbox(kept, None, "8")
+    _moves(kept, *ROWS[:-1])
+    kept.add("8")
+    _ends(kept, *ROWS, tidal=TIDAL)
 
 
 def test_so_it_does_where_the_playlist_holds_two_releases(nine):
@@ -110,6 +143,47 @@ def test_one_of_the_two_taken_out_leaves_the_other_with_the_track_as_it_did(back
     back.right()
     exited(sync())
     assert sorted(back.held) == sorted({*ROWS} - {out}) and sorted(back.provider.members) == ["t1", "t2", "t3", "t4", "t5"]
+
+
+@pytest.mark.parametrize("first", ("gone", "back"))
+def test_of_two_files_of_its_recording_the_one_that_stands_first_leaves_with_it(kept, first):
+    """As in a playlist put in this order by hand. Behind 8, as 9 was moved before, it was 8 that went.
+
+    ``first`` is 3, which its link names: deleted from the collection, or put in the playlist again.
+    """
+    if first == "gone":
+        kept.world.sql("DELETE FROM djmdContent WHERE ID = ?", "3")
+    else:
+        kept.add("3")
+        _ends(kept, *ROWS, "3", tidal=TIDAL)
+    _off_tidal(kept)
+    _ends(kept, "1", "2", "4", "5", "8", *(("3",) if first == "back" else ()), tidal=TIDAL[:-1])
+
+
+def test_a_pair_whose_tidal_order_is_never_written_ends_as_it_did(unordered):
+    """Whose snapshot is taken with the sides apart, so 8 put first held for one sync alone."""
+    _beside(unordered)
+    _off_tidal(unordered)
+    _ends(unordered, "1", "2", "4", "9", tidal=("1", "2", "4"))
+    _track_back_for_eight(unordered)
+    _ends(unordered, "1", "2", "4", "5", "8", "9", tidal=TIDAL)
+    _moves(unordered, *"812459")
+    _ends(unordered, "1", "2", "4", "5", "9", "8", tidal=TIDAL)
+
+
+def test_a_short_list_orders_it_as_it_did(kept):
+    _counts_one_more(kept)
+    exited(sync())
+    _counts_as_listed(kept)
+    _ends(kept, "1", "2", "4", "5", "8", "9", tidal=TIDAL)
+
+
+def test_so_does_the_sync_after_one_that_skipped_rekordbox(kept):
+    kept.world.sql("UPDATE djmdContent SET ISRC = ? WHERE ID = '6'", isrc("6"))
+    kept.world.account.catalog["6"] = "t6"
+    kept.add("6")
+    exited(gated(rekordbox="skip"))
+    _ends(kept, "1", "2", "4", "5", "8", "9", "6", tidal=(*TIDAL, "6"))
 
 
 def test_with_no_file_added_the_file_goes_where_the_track_is_put_as_it_did(left):
