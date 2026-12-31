@@ -838,7 +838,11 @@ was there, comes back once.
 Nor does it keep the new membership of a row the record already names, put in again since any sync saw it (R-3406,
 `pair_write._put_in_again_perhaps`): kept, that one stood for the membership seen before the track went, and both sides lost the
 track. This is the one place a membership is hidden while a name stands, since the row is to read as put in since. So
-only with every membership a sync saw of it gone, and only of a row read as one track, by the record and by that sync.
+only with every membership a sync saw of it gone, and only of a row read as one track, by the record and by that sync. A pair's
+links outlast its tracks, so a release long gone still named every file of its ISRC, and the loss came back for good wherever the
+pair had once held two (R-3411). One that neither side had at the last whole sync counts no more
+(`pair_write._left_both`): where the record or this sync shows it, on the account, left in rekordbox or put back since, it does. One put
+back and gone again between two whole syncs may leave no trace, and the track beside it then comes back once.
 
 So a membership kept says too whether its track was there when it was first seen (`Pair.stood_off`, R-3397, R-3393): kept as
 ever, and read as put in since. Only where every track its row is read as, now or by the record, is one a person is known to

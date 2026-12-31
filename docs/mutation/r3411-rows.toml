@@ -1,0 +1,117 @@
+name = "r3411"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_every_release_counts"
+description = "_put_in_again_perhaps: a release that has left both sides counts too, as before"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_so_does_one_put_in_again_where_another_release_has_left_both_sides",
+]
+old = '''
+ and tracks_of[row] - left == {track}
+'''
+new = '''
+ and tracks_of[row] == {track}
+'''
+
+[[rows]]
+id = "R2_no_release_counts"
+description = "_put_in_again_perhaps: a file is put in again though another release still names it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_not_where_that_release_was_put_back_since",
+    "tests/test_sync_pair_seen_short_list.py::test_nor_where_it_was_on_a_side_at_the_last_whole_sync",
+    "tests/test_sync_pair_seen_short_list.py::test_one_put_in_again_that_another_release_names_too_ends_as_it_did",
+]
+old = '''
+ and tracks_of[row] - left == {track}
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "R3_not_the_account_then"
+description = "_left_both: a release the account held at the last whole sync by another file than its linked one has left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_nor_where_it_was_on_a_side_at_the_last_whole_sync",
+]
+old = '''
+    account = {*(held.account or ()), *(held.left or ())'''
+new = '''
+    then = {member.content_id for member in held.rekordbox or ()}
+    account = {*(one_id for one_id in held.account or () if held.links.get(one_id) in then), *(held.left or ())'''
+
+[[rows]]
+id = "R4_not_left_there_since"
+description = "_left_both: nor does one a sync since left on the account count"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_not_where_that_release_was_put_back_since",
+]
+old = '''
+ *(held.left or ()), *one.account_listed,'''
+new = '''
+ *one.account_listed,'''
+
+[[rows]]
+id = "R5_not_listed_now"
+description = "_left_both: nor one this sync's list has"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_not_where_that_release_was_put_back_since",
+]
+old = '''
+ *one.account_listed, *held.files_left}'''
+new = '''
+ *held.files_left}'''
+
+[[rows]]
+id = "R6_not_a_file_left"
+description = "_left_both: nor one whose file a sync left in rekordbox"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_nor_where_it_was_on_a_side_at_the_last_whole_sync",
+]
+old = '''
+, *held.files_left}
+'''
+new = '''
+}
+'''
+
+[[rows]]
+id = "R7_not_its_row_now"
+description = "_left_both: nor one whose linked row is in rekordbox now"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_not_where_that_release_was_put_back_since",
+]
+old = '''
+    rows = {row for row, _row_id in one.rekordbox_before} | {member'''
+new = '''
+    rows = {member'''
+
+[[rows]]
+id = "R8_not_its_row_seen"
+description = "_left_both: nor one whose linked row a sync since saw there"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = [
+    "tests/test_sync_pair_seen_short_list.py::test_not_where_that_release_was_put_back_since",
+]
+old = '''
+ | {member.content_id for member in held.stood or ()}
+    return {track for track, row in held'''
+new = '''
+
+    return {track for track, row in held'''

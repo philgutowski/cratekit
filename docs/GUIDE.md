@@ -3423,7 +3423,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   another file added beside the first after the track came off Tidal, whether or not such a sync came between (R-3387). Nor does a sync between that wrote
   something change that where it found Tidal's list short, or skipped a side and got no answer on whether Tidal still offers the
   track (R-3395), nor where the file had been put in for the first and seen by a sync before the track came off, and was then taken
-  out and put in again (R-3406), unless a sync read it as another release of the recording too. A file put in, or put in again, just before the
+  out and put in again (R-3406), unless a sync read it as another release of the recording too that was on either side at the last sync of both, or that a sync since kept as put back (R-3411). A file put in, or put in again, just before the
   track came off counts as put in after where the only syncs since were such, and so it does where the short list only left the track out, or Tidal lists
   it again, and you take it off with no sync between that listed it: the track then comes back once, and taken off again it stays off. One added beside the first may leave where Tidal's list has another release of the recording. One put in again
   beside the first stays though two such syncs saw it, one before the track came off and one after (R-3397), but for what the copy below is excepted for. A second copy of the same file, put in while the

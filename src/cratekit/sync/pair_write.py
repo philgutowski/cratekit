@@ -316,22 +316,37 @@ def _tracks_of(one: PairPlan, held: Any) -> dict[str, set[str]]:
     return tracks_of
 
 
+def _left_both(one: PairPlan, held: Any) -> set[str]:
+    """The tracks neither side had at the last whole sync, with nothing kept of one since, so no row went in for one (R-3411).
+
+    A link outlasts its track, so a file of another release still reads as such a one's by its ISRC. The snapshot of
+    the account holds one the service withdrew, and ``files_left`` one whose file a sync left in rekordbox. WHAT A
+    PERSON PUT BACK SINCE is there: listed or left on the account, or its linked row in rekordbox now or as a sync saw.
+    One put back and gone again that no sync kept a word of reads as left, and the track beside it comes back once.
+    """
+    account = {*(held.account or ()), *(held.left or ()), *one.account_listed, *held.files_left}
+    rows = {row for row, _row_id in one.rekordbox_before} | {member.content_id for member in held.stood or ()}
+    return {track for track, row in held.links.items() if track not in account and row not in rows}
+
+
 def _put_in_again_perhaps(one: PairPlan, held: Any, unsaid: Collection[tuple[str, str]]) -> set[str]:
     """The rows of ``unsaid`` the pair's record names already, put in again since any sync saw them (R-3406).
 
     Such a row may have gone in after its track went, so what stands is no more to be kept as seen beside it than
     a row the record does not name is to be named. NEVER WHILE A MEMBERSHIP A SYNC SAW OF IT STANDS, the row never
-    taken out or a copy put in beside it, nor for a row of another track too, which may be what it was put in for.
+    taken out or a copy put in beside it, nor for a row of another track too, which may be what it was put in for,
+    but for one that has left both sides (:func:`_left_both`).
     """
     if held is None:
         return set()
     known = {(member.content_id, member.row_id) for member in (*(held.rekordbox or ()), *(held.stood or ()))}
     stands = {row for row, row_id in one.rekordbox_before if (row, row_id) in known}
     tracks_of = _tracks_of(one, held)
+    left = _left_both(one, held)
     return {
         row
         for track, row in unsaid
-        if row in held.matched.get(track, ()) and row not in stands and tracks_of[row] == {track}
+        if row in held.matched.get(track, ()) and row not in stands and tracks_of[row] - left == {track}
     }
 
 
