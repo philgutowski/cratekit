@@ -1265,7 +1265,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     # R-3407. FOR THE ORDER ALONE, never for which tracks and files each side keeps.
     stands_at: dict[str, str] = {}
     ordering, placed_keys = base, tuple(rekordbox_keys)
-    if base is not None and order_kept and based_on is None and judged is None and short is None and not (unread or leading):
+    if base is not None and order_kept and based_on is None and judged is None and short is None:
         stands_at = _stands_at(
             base, second, content_of=content_of, listed=frozenset(account_keys).difference(taken_off)
         )

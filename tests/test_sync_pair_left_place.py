@@ -171,6 +171,26 @@ def test_a_pair_whose_tidal_order_is_never_written_ends_as_it_did(unordered):
     _ends(unordered, "1", "2", "4", "5", "9", "8", tidal=TIDAL)
 
 
+def test_so_it_does_beside_a_track_tidal_lists_and_does_not_name(kept):
+    kept.world.unreadable.add("t4")
+    _ends(kept, *ROWS, tidal=TIDAL)
+
+
+def test_a_track_put_on_tidal_again_by_hand_takes_the_first_of_the_two_as_it_did(kept):
+    """It stood on neither side at the last whole sync, which so says nothing of its place."""
+    _off_tidal(kept)
+    _ends(kept, *ROWS, tidal=TIDAL[:-1])
+    _back_on_tidal(kept, None)
+    _ends(kept, "1", "2", "4", "5", "8", "9", tidal=TIDAL)
+
+
+def test_the_track_follows_the_first_of_two_files_put_ahead_of_it_as_it_did(four):
+    """No file is left without its track here, and the first is at its place."""
+    _beside(four)
+    _moves(four, *"19243")
+    _ends(four, *"19243", tidal=tuple("1324"))
+
+
 def test_a_short_list_orders_it_as_it_did(kept):
     _counts_one_more(kept)
     exited(sync())
