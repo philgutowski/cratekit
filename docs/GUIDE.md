@@ -3438,9 +3438,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   sync that skips rekordbox too, until one of both sides has run.
   It may come back once too where the only syncs
   since skipped both sides, stopped at another playlist before this one, found Tidal's list short with nothing to write, or
-  put the track or its row back themselves with a side skipped; taken off after a whole sync of both sides, it stays off, but where the
-  file it stands by went in once the track had already left both sides: that track comes back each time, and the file taken out
-  alone brings the first one back in its place.
+  put the track or its row back themselves with a side skipped; taken off after a whole sync of both sides, it stays off, and so
+  it does where the file it stands by went in once the track had already left both sides (R-3409), unless a version from before
+  2026-12-31 put the track back for it: there it comes back until that file is taken out of rekordbox once, which brings the first
+  one back in its place, and either taken off after that stays off.
   A playlist last synced by a version from before 2026-12-29, or, for a second copy and for a file such a sync saw put in
   again after, one from before 2026-12-30, reads this way only once one sync of both sides has read it, whether or not it had
   anything to write (R-3382),

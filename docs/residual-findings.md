@@ -2067,6 +2067,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 
 **Closes when:** such a pair says which row is its track's without a guess, as by asking the person once, or its replaced rows are gone. Ledger only: it ends as it did, loses nothing, and cannot happen to a row put in since, but by a restore.
 
+**Noted 2026-12-31, #2123.** A record is begun one other way since R-3409, for a track the account did not hold at the last whole sync (`pair_write._back_since`). It answers neither case here: there the account held the track, or rekordbox has no snapshot.
+
 ---
 
 ## R-3317. Where a second row of a track's recording left a paired playlist, lost its ISRC and came back, the row put in for another taken out takes their track off Tidal
@@ -2112,6 +2114,8 @@ A smaller neighbour: after a deletion, `inbox refill` by the account's name stil
 A sync that skipped one side and wrote the other keeps 9, seen withdrawn or not, unless it can say a person took the track off. Whether Tidal ever offers a withdrawn track again is NOT MEASURED.
 
 **Closes when:** a sync that finds a pair's track off Tidal writes that down though it writes nothing else to the pair, driven through `sync pair` for a row put in and one never replaced, with R-3095. Between two syncs nothing can tell. Ledger only: it needs Tidal to offer again a track it withdrew, and the row can be put back. `test_one_withdrawn_and_offered_again_that_no_sync_recorded_is_as_one_never_replaced` holds the first three.
+
+**Noted 2026-12-31, #2123.** A file put in once its track had left both sides ends so too since R-3409, being named as the track's as any other is. Before, the track went back on Tidal for it.
 
 ---
 
@@ -3423,7 +3427,7 @@ And the order says which file a later removal takes, so any cure of the order ca
 
 **Closes when:** a track so matched has its file named by the record, or the removal is read without it, so the track taken off Tidal stays off. An issue: ordinary syncs undo what a person removed, each time.
 
-**Closed 2026-12-31, #2123.** A whole sync begins the record of a track the account did not hold at the last whole sync from the row it is read as (`pair_write._back_since`), so the file is named, and either taken off stays off both sides. A pair an older version left in this state is as it was until its file is taken out and put in again, and so is R-3316, where nothing says when the file went in (`docs/restart/r3409.md`).
+**Closed 2026-12-31, #2123.** A whole sync begins the record of a track the account did not hold at the last whole sync from the row it is read as (`pair_write._back_since`), so the file is named, and either taken off stays off both sides. A pair an older version left in this state is as it was until its file is taken out, which brings the first back and names it, and so is R-3316, where nothing says when the file went in (`docs/restart/r3409.md`). Such a file now ends as any its track's record names, in two ways the review drove: it goes with a track Tidal withdrew and offers again that no sync recorded as off (R-3319), and a track taken off both sides and put on Tidal again before the next sync is taken off there once more where Tidal gives no date for it (R-3097).
 
 ---
 
