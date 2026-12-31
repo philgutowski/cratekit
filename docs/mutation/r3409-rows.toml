@@ -43,10 +43,10 @@ tests = [
 old = '''
     if held.rekordbox is None:
         return set()
-    new = set(account)
+    new = set(account).difference(held.account or ())
 '''
 new = '''
-    new = set(account)
+    new = set(account).difference(held.account or ())
 '''
 
 [[rows]]
