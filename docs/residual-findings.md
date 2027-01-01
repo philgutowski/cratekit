@@ -3491,6 +3491,8 @@ And the order says which file a later removal takes, so any cure of the order ca
 
 **Closes when:** the refusal names the cause, or the opening is held under full scale by the drift stage. Ledger only, since no recording that produces it is known.
 
+**Closed 2027-01-01, #2131.** The refusal was loudnorm's check on its own option, and the chain holds no loudnorm now. The same 24 s file, its opening at +12, +14, +20 and +26 dBFS, masters, its written peak between -3.8 and -6.6 dBTP (`docs/restart/u1253.md`). What is left is a limit of ebur128, whose scale ends at +10 LUFS: the +26 opening left the levelled recording louder than it can read, so that master measured -12.3 LUFS where -14 was asked. The `after` figures say so, and no recording that produces it is known.
+
 ---
 
 ## R-3415. The master's reported true peak is loudnorm's figure from before the last resample, so a master can pass its ceiling unreported
@@ -3504,3 +3506,5 @@ And the order says which file a later removal takes, so any cure of the order ca
 **Closes when:** the after figures are measured from the written master, which U1253 (#2131) already asks for, so this is ledger only and earns no issue of its own. U1251 (#2129) refuses dynamic mode, where every ceiling breach above was measured; whether a linear master can pass its ceiling was not found, over the sources driven.
 
 **Amended 2027-01-01, #2129.** The linear half, measured on ffmpeg 6.1.1: noise bursts at 44.1, 48 and 96 kHz in 16 and 24 bit, each lowered to its ceiling, were told -5.19 to -5.81 dBTP and every written master measured -1.05, under -1. No linear master passed its ceiling, since the gain is read off the oversampled peak before the encode; the figure printed for the master is still wrong.
+
+**Closed 2027-01-01, #2131.** The `after` figures are measured from the written master, its true peak oversampled to 192 kHz over every sample (`mastering._measure_master`), and one over its ceiling draws the warning `master-over-ceiling`. Kick and hats at 44.1, 48 and 96 kHz, 16 and 24 bit, read -1.09 to -1.10 dBTP at the default level and -1.05 with `--lufs -5`, each the file's own.

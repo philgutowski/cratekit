@@ -1,0 +1,51 @@
+name = "u1253"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_cut_off_report"
+description = "_whole: take the last frame's figure though the summary gives another, so a report cut off half way sets the gain of the set"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_measured.py::test_a_report_not_whole_or_never_heard_is_unknown"]
+old = '''    if exact is None or rounded is None or abs(exact - rounded) > _PRINTED_APART:
+'''
+new = '''    if exact is None or rounded is None:
+'''
+
+[[rows]]
+id = "M2_peak_in_whole_numbers"
+description = "measure_filter: leave the peak meter's sample format to ffmpeg, which cuts a float source's peaks off at full scale"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
+old = '''        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:measure_overall=Peak_level"
+'''
+new = '''        f"astats=measure_perchannel=none:measure_overall=Peak_level"
+'''
+
+[[rows]]
+id = "M3_unmeasured_master_kept"
+description = "_measure_master: refuse a written master that cannot be measured but leave it in place"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_measured.py::test_a_master_that_cannot_be_measured_is_refused_and_not_kept"]
+old = '''    except MasteringRefused:
+        target.unlink(missing_ok=True)
+        raise
+    return measured
+'''
+new = '''    except MasteringRefused:
+        raise
+    return measured
+'''
+
+[[rows]]
+id = "M4_over_ceiling_unsaid"
+description = "notices: say a written master is over its ceiling only once it passes full scale"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_measured.py::test_a_master_over_its_ceiling_is_kept_and_said"]
+old = '''written is not None and written > target.ceiling_db:
+'''
+new = '''written is not None and written > CLIPPED_DBTP:
+'''
