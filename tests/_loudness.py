@@ -24,9 +24,9 @@ _SUMMARY = (
 
 
 def measured(loudness: float, spread: float, peak: float | str) -> CommandResult:
-    """One whole report: an opening frame, still unheard, and the last."""
+    """One whole report: an opening frame, 3 LU quieter so far, and the last."""
     frames = (
-        _FRAME.format(n=0, pts=0, seconds=0, loudness=-70.0, spread=0.0),
+        _FRAME.format(n=0, pts=0, seconds=0, loudness=loudness - 3.0, spread=0.0),
         _FRAME.format(n=1, pts=4410, seconds=0.1, loudness=loudness, spread=spread),
     )
     told = f"{peak:.6f}" if isinstance(peak, float) else peak
