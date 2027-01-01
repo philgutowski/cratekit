@@ -8,4 +8,4 @@ issue: no
 
 **Measured cost.** ffmpeg 6.1.1, 24 s of synthesized kick and hats at the default level: told -1.00 dBTP, the finished FLAC -0.54 dBFS sample peak and -0.21 dBTP. Four of four bright sources that took dynamic mode at the ceiling read -0.3 to -0.8 dBTP. Linear mode: told -3.18, measured -1.9, no ceiling passed. With `--lufs -5` the same source is told -1.00 dBTP and the master measures +0.9 dBTP with a sample at full scale. The same before U1252.
 
-**Closes when:** the finished master is measured, or the figure is labelled as what it is. Ledger only: U1251 (#2129) refuses dynamic mode, where every ceiling breach was measured, so read it again after that lands and file an issue if a linear master still passes its ceiling.
+**Closes when:** the after figures are measured from the written master, which U1253 (#2131) already asks for, so this is ledger only and earns no issue of its own. U1251 (#2129) refuses dynamic mode, where every ceiling breach above was measured; whether a linear master can pass its ceiling was not found, over the sources driven.

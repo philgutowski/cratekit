@@ -412,6 +412,8 @@ def test_a_corrupt_archive_copy_refuses_and_leaves_no_false_safety_copy(tmp_path
         Path(dst).write_bytes(Path(src).read_bytes() + b"\x00")
         return dst
 
+    # A clone would take the copy's place on a Mac; the fallback is what this drives.
+    monkeypatch.setattr(mastering, "_clonefile", lambda: None)
     monkeypatch.setattr(mastering.shutil, "copy2", corrupting_copy2)
 
     cause = _refused(source)

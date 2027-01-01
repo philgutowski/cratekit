@@ -1,8 +1,8 @@
 """Splitting a mastered night into one faded, tagged file per set (U1123).
 
 A night several DJs played is recorded and mastered as one file; a cue sheet
-says who played when. This cuts it into one file per set, in two formats, each
-named and tagged so that uploading a folder to SoundCloud makes an album in
+says who played when. This cuts it into one file per set, in FLAC and, when asked, in
+MP3 as well, each named and tagged so that uploading a folder to SoundCloud makes an album in
 play order with the right titles.
 
 The master is read and never written: every file is new, encoded to a hidden
@@ -25,7 +25,6 @@ import re
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
-from datetime import date
 from pathlib import Path
 
 from cratekit.core import config
@@ -46,6 +45,9 @@ DEFAULT_FADE = 1.0
 MAX_FADE = 30.0
 #: The formats, in the order they are written and reported.
 FORMATS: tuple[str, ...] = ("flac", "mp3")
+#: What a split writes when none is named: SoundCloud takes lossless uploads, and
+#: the MP3s are most of a split's time (U1254).
+DEFAULT_FORMATS: tuple[str, ...] = ("flac",)
 #: Each format's folder under the output directory.
 FOLDERS = {"flac": "FLAC", "mp3": "MP3 320"}
 SUFFIXES = {"flac": ".flac", "mp3": ".mp3"}
@@ -142,6 +144,9 @@ class SplitReport:
     sets: int
     total_seconds: float
     files: tuple[SplitFile, ...]
+    #: The year tag every file carries, and where it came from (U1254).
+    year: int
+    year_from: str
 
     def format_bytes(self, fmt: str) -> int:
         return sum(f.bytes for f in self.files if f.format == fmt)
@@ -328,6 +333,23 @@ def tags(naming: Naming, span: SetSpan, year: int) -> tuple[tuple[str, str], ...
     )
 
 
+def choose_year(asked: int | None, probe: SourceProbe) -> tuple[int, str]:
+    """The year every file is tagged, and where it came from, in words.
+
+    The year asked for, or else the day the master says it was recorded, or else
+    this year: a night split after New Year belongs to the year it was played.
+    """
+    if asked is not None:
+        return asked, "given with --year"
+    day = mastering.tagged_day(probe.date_tag)
+    if day is not None:
+        return int(day[:4]), f"from the date the master carries, {day}"
+    return mastering._today().year, (
+        "this year, since the master carries no date; pass --year if the night was "
+        "recorded in another"
+    )
+
+
 def fade_filter(span: SetSpan, fade_samples: int, block: int) -> str:
     """Trim to the set's exact samples and fade both ends, every other sample untouched."""
     length = span.end_sample - span.start_sample
@@ -420,7 +442,7 @@ def partial_path(final: Path) -> Path:
 
 def split(
     master: Path | str, cue_text: str, *, naming: Naming, fade: float = DEFAULT_FADE,
-    formats: Sequence[str] = FORMATS, output_dir: Path | None = None,
+    formats: Sequence[str] = DEFAULT_FORMATS, output_dir: Path | None = None,
     artwork: Path | None = None, overwrite: bool = False,
     runner: Runner | None = None, cue_source: Path | None = None,
 ) -> SplitReport:
@@ -437,7 +459,6 @@ def split(
     release = check_name("release", naming.release) if naming.release else None
     album = check_name("album", naming.album) if naming.album else None
     naming = Naming(event=event, release=release, album=album, year=naming.year)
-    year = naming.year if naming.year is not None else date.today().year
     fade = check_fade(fade)
     chosen = check_formats(formats)
     cues = parse_cues(cue_text, source=cue_source)
@@ -455,6 +476,7 @@ def split(
     probe = mastering.probe_source(source, runner=run, ffprobe=ffprobe)
     duration = mastering._length(probe, source, runner=run, ffmpeg=ffmpeg)
     rate = probe.sample_rate
+    year, year_from = choose_year(naming.year, probe)
     sets = plan_sets(cues, duration, rate, fade=fade, naming=naming)
 
     folder = output_dir if output_dir is not None else source.parent / naming.album_name
@@ -547,6 +569,7 @@ def split(
     return SplitReport(
         master=source, output_dir=folder, album=naming.album_name, formats=chosen,
         sets=len(sets), total_seconds=sum(span.seconds(rate) for span in sets), files=files,
+        year=year, year_from=year_from,
     )
 
 
@@ -619,18 +642,19 @@ def allowance_line(total_seconds: float) -> str:
 
 
 def upload_steps(report: SplitReport) -> list[str]:
-    """The SoundCloud steps, since uploading stays a person's act."""
+    """The SoundCloud steps in the order they work, since uploading stays a person's act."""
     first = report.formats[0]
     folder = report.output_dir / FOLDERS[first]
     size = report.format_bytes(first)
     minutes = max(1, round(size / UPLOAD_BYTES_PER_SECOND / 60))
     return [
+        "confirm the account's plan covers the total length (the allowance line above)",
         f"drag every file of {folder} onto SoundCloud's upload page at once; it is "
         f"made an album by default, titled from the file names",
         "drag the cover image onto the artwork box",
-        "set the album link and a release date; SoundCloud will not save an album "
-        "edit without a release date",
-        "confirm the account's plan covers the total length (the allowance line above)",
+        "fill in the album's text fields and its link, then publish",
+        "set the release date on the album's own page after publishing; SoundCloud will "
+        "not save an album edit without one",
         f"allow about {minutes} minutes for {_size(size)} at about 1 MB/s; the browser "
         f"extension cannot place these files (a 10 MB limit and a framed form), so a "
         f"session fills only the text fields",
@@ -653,6 +677,10 @@ def checks(report: SplitReport) -> list[dict[str, str]]:
                       f"{report.output_dir / FOLDERS[fmt]}",
         })
     rows.append({
+        "key": "year", "title": "Year", "status": "info",
+        "detail": f"{report.year}, {report.year_from}",
+    })
+    rows.append({
         "key": "soundcloud-allowance", "title": "SoundCloud allowance", "status": "info",
         "detail": allowance_line(report.total_seconds),
     })
@@ -668,6 +696,7 @@ def summary(report: SplitReport) -> dict:
     return {
         "master": str(report.master), "output_dir": str(report.output_dir),
         "album": report.album, "sets": report.sets,
+        "year": report.year, "year_from": report.year_from,
         "total_seconds": round(report.total_seconds, 3),
         "formats": {
             fmt: {
@@ -689,9 +718,9 @@ def summary(report: SplitReport) -> dict:
 
 
 __all__ = [
-    "CUT", "DEFAULT_FADE", "FOLDERS", "FORMATS", "PARALLEL", "SOUNDCLOUD_ALLOWANCE", "Cue",
+    "CUT", "DEFAULT_FADE", "DEFAULT_FORMATS", "FOLDERS", "FORMATS", "PARALLEL", "SOUNDCLOUD_ALLOWANCE", "Cue",
     "Naming", "SetSpan", "SplitFile", "SplitReport", "allowance_line", "check_fade",
-    "check_formats", "check_name", "checks", "codec_args", "fade_filter", "format_timestamp",
+    "check_formats", "check_name", "checks", "choose_year", "codec_args", "fade_filter", "format_timestamp",
     "output_rate",
     "parse_cues", "parse_timestamp", "partial_path", "plan_sets", "set_title",
     "soundcloud_warnings", "split", "split_argv", "summary", "tags", "upload_steps",
