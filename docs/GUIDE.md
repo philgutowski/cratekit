@@ -6393,10 +6393,12 @@ free space than the master and the run's intermediates need. Name
 master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
-the master's length against what was kept, and two notices worth hearing: a
-source that peaked above 0 dBTP clipped when recorded and mastering cannot
-undo it, and a loudness range that fell by more than 2 LU suggests a longer
-drift window, a setting of the engine that the verb does not take yet. Its
+the master's length against what was kept, and the notices worth hearing: a
+16 or 24 bit source that peaked above 0 dBTP clipped when recorded and
+mastering cannot undo it; a float source (32 or 64 bit) that did keeps those
+peaks whole, and the notice says where the master's own peak ended; and a
+loudness range that fell by more than 2 LU suggests a longer drift window, a
+setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
 
 #### Split a mastered night into sets
