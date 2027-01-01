@@ -428,8 +428,8 @@ def report_warnings(report: dict[str, Any]) -> list[dict[str, str]]:
         told.append({
             "code": "dead-air-at-end",
             "message": (
-                f"the master's last {_seconds(tail['seconds'])} are dead air but for sounds "
-                f"shorter than a second, and were kept; to drop them from a split, end the "
+                f"the master's last {_seconds(tail['seconds'])} are quieter than "
+                f"{mastering.SILENCE_DB:g} dB but for sounds shorter than a second, and were kept; to drop them from a split, end the "
                 f"cue file with a row starting at {cut_at} and named {master_split.CUT}, "
                 f"after listening from there"
             ),

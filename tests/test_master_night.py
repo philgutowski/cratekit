@@ -172,7 +172,29 @@ def test_the_real_archive_is_a_clone_on_a_mac_and_a_copy_without_one(tmp_path, m
     assert made.read_bytes() == b"audio of REC001.wav"
 
 
+def test_a_whole_copy_whose_last_step_fails_is_kept_for_the_next_run(tmp_path, monkeypatch):
+    source, archive = _source(tmp_path)
+
+    def whole_then_refused(source: Path, destination: Path) -> None:
+        destination.write_bytes(source.read_bytes())
+        raise PermissionError("the file times could not be set")
+
+    monkeypatch.setattr(mastering, "clone_file", _refused)
+    monkeypatch.setattr(shutil, "copy2", whole_then_refused)
+    with pytest.raises(PermissionError):
+        mastering.archive_source(source, archive)
+    assert mastering.archive_source(source, archive).read_bytes() == source.read_bytes()
+
+
 # ── The day it was recorded ──
+
+
+@pytest.mark.parametrize("key", ["TAG:DATE", "TAG:date"])
+def test_the_date_tag_is_read_in_either_case(tmp_path, key):
+    source, _ = _source(tmp_path)
+    answer = mastering.CommandResult(0, stdout=f"sample_rate=44100\n{key}=2026-12-31\n")
+    probe = mastering.probe_source(source, runner=lambda command: answer, ffprobe="ffprobe")
+    assert probe.date_tag == "2026-12-31"
 
 
 @pytest.mark.parametrize(
@@ -181,7 +203,7 @@ def test_the_real_archive_is_a_clone_on_a_mac_and_a_copy_without_one(tmp_path, m
         ("2026-12-31", "2026-12-31"), ("2026:12:31", "2026-12-31"), ("2026-12-31T23:10:00", "2026-12-31"),
         ("2026", "2026"), ("2026-00-00", "2026"), ("2027-01-02", "2027-01-02"),
         ("2027-01-03", None), ("2028", None), ("1980-01-01", None), ("0000", None),
-        ("20261231", None), ("unknown", None), ("", None),
+        ("20261231", "2026-12-31"), ("202612", None), ("unknown", None), ("", None),
     ],
 )
 def test_a_date_tag_is_read_as_a_day_a_year_or_nothing(text, day):

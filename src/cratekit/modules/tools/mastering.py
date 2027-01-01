@@ -661,7 +661,7 @@ def find_tail(
 #: A date before this year is a recorder whose clock was never set.
 EARLIEST_YEAR = 1990
 
-_DAY = re.compile(r"\s*(\d{4})(?:[-_:/. ](\d{2})[-_:/. ](\d{2}))?(?!\d)")
+_DAY = re.compile(r"\s*(\d{4})(?:[-_:/. ]?(\d{2})[-_:/. ]?(\d{2}))?(?!\d)")
 
 
 def _today() -> date:
