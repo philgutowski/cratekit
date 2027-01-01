@@ -6384,12 +6384,20 @@ work it reads every part, scanning each for dead air, quieter than -50 dB for
 a part silent throughout (a recorder's unfinished temporary file) is left
 out, and a silent run inside a part is kept; `--keep-silence` joins every byte
 instead. The scan decodes each part once, about two minutes for a ten hour
-set, and once more a part whose file does not say its length. A part with no
+set, and once more a part whose file does not say its length and the last
+part kept, whose end is then read more closely (below). A part with no
 samples at all is refused; take it off the command line. After those reads, and before the archive is taken or anything is
 written, it refuses `destination-too-small` when a destination cannot hold
 what the run writes: a master estimated over 4 GiB on a FAT32 stick, or less
 free space than the master and the run's intermediates need. Name
-`--output-dir` on a roomier volume then. After the encode it reads the
+`--output-dir` on a roomier volume then. The archive in `_originals`, beside
+each part, is a clone on a Mac's own APFS disk, made at once and taking no
+space until one of the two files changes, and a full copy on any other disk or
+where a clone is refused; either way it is read back and matched to the part
+by its sha256 before anything else runs. The room check leaves a clone out
+only when the part and its archive read as one APFS disk. A clone shares the
+disk's own blocks with the part, and a copy beside the part is on the same
+disk, so neither is a second disk: copy the parts to another one too. After the encode it reads the
 master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
@@ -6398,6 +6406,20 @@ source that peaked above 0 dBTP clipped when recorded and mastering cannot
 undo it, and a loudness range that fell by more than 2 LU suggests a longer
 drift window, a setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
+
+Two more warnings come with it. The master carries the day it was recorded as
+its date tag, and the warning says which day and how it is known: the first
+part's own date, or with none its file time less its length, since a recorder
+dates a file when it finishes it. A copy that does not keep the file times
+(`cp` without `-p`) makes that the day of the copy. A date before 1990 or
+still to come is a recorder whose clock was never set and counts as no date,
+and a master with neither carries none. And when the master still ends in 30
+seconds or more of dead air, kept because faint bumps broke it into runs, the
+warning gives the time to cut it at on the master's clock, for a last `CUT` row
+of the cue sheet: the end is followed back through any sound shorter than a
+second with 5 seconds of dead air before it, so a quiet closing passage is not
+named. Nothing is cut for it; listen from there first. `--keep-silence` looks
+for no dead air and so names none.
 
 #### Split a mastered night into sets
 
@@ -6422,8 +6444,9 @@ start	dj
 
 Every set fades in and out over `--fade` seconds (1 by default) at both ends,
 is cut at the sample, and outside the fades is bit identical to the master.
-`--formats flac,mp3` picks the folders, both by default: `FLAC/` at the
-master's bit depth and rate, compression level 8, the upload SoundCloud
+`--formats` picks the folders, `FLAC/` alone by default, since SoundCloud takes
+lossless uploads and the MP3s are most of a split's time; `--formats flac,mp3`
+writes both. `FLAC/` is at the master's bit depth and rate, compression level 8, the upload SoundCloud
 recommends, and `MP3 320/`, LAME at 320 kbps and its best quality, about a
 third of the size, for a slow connection or for sharing. LAME takes no rate
 above 48 kHz, so the MP3 of a higher rate master is written at 48 kHz, or at
@@ -6437,9 +6460,11 @@ or more. Either way the names sort in play order, and SoundCloud's uploader
 takes each track's title from its file name. Each file is tagged with its
 title, the DJ as artist, the album (`--album`, by default
 `<release> - <event>`, or the event alone), the event as album artist, the track as
-`n/total`, the year (`--year`, this year by default) and a comment naming the
+`n/total`, the year (`--year`, or else the year of the date `crate master` put in the
+master, and this year only when the master carries none; the report names the
+year and where it came from) and a comment naming the
 event and the set; `--artwork` takes a JPEG or PNG, crops its centre square
-and embeds it in both formats.
+and embeds it in every file.
 
 Before anything is written it refuses: a start at or past the end of the
 master, starts out of order, a set shorter than twice the fade, a cue file
@@ -6460,11 +6485,12 @@ upload size, and the total length against SoundCloud's upload allowance (2
 hours on a free account, 3 hours on Artist, unlimited on Artist Pro, per its
 help centre in December 2026). A file over 4 GB uncompressed or 24 hours,
 which SoundCloud refuses, is a warning to act on, never a refusal. It ends
-with the upload steps, since uploading stays your act: drag every file of the
-`FLAC` folder onto the upload page at once (an album by default), drag the
-cover onto the artwork box, set the album link and a release date (SoundCloud
-will not save an album edit without one), confirm the plan covers the total
-length, and allow about an hour for a 4 GB night at about 1 MB/s. The browser
+with the upload steps in order, since uploading stays your act: confirm the
+plan covers the total length, drag every file of the `FLAC` folder onto the
+upload page at once (an album by default), drag the cover onto the artwork
+box, fill in the text fields and the album link and publish, set the release
+date on the album's own page after publishing (SoundCloud will not save an
+album edit without one), and allow about an hour for a 4 GB night at about 1 MB/s. The browser
 extension cannot place these files (a 10 MB limit and a framed form), so a
 session fills only the text fields. The `record-a-set` skill walks through
 `master` and then `master split`.
