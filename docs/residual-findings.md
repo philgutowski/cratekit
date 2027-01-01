@@ -3454,3 +3454,27 @@ And the order says which file a later removal takes, so any cure of the order ca
 **Closes when:** a release on neither side, and that no sync since has read the file as, no longer makes it one of two tracks there. An issue, since the track is left on neither playlist, though it needs two releases and a short list or an untold offer.
 
 **Closed 2026-12-31, #2125.** Such a release counts only where a side had it at the last whole sync, or this sync or the record shows it since (`pair_write._left_both`), so 9 stays and `t3` goes back on Tidal; taken off again it stays off, and 9 is left in rekordbox without it, as where every sync could say. Both releases there at the last whole sync and taken off since end as they did: either may be what the file went in for. One put back since then and gone again may leave no trace, as where the next sync to write Tidal found it gone: 9 stays and `t3` comes back once, inside the limit of R-3405 (`docs/restart/r3411.md`).
+
+---
+
+## R-3412. A recorder whose clock went back to 2000 dates the master 2000, and the split takes that year
+
+**Found:** at the review of #2132, U1254, 2027-01-01.
+
+**The mechanism.** `tagged_day` and `recorded_on` read a date before 1990 or still to come as unknown. A clock that resets to a later year, such as 2000, gives a date that looks real.
+
+**Measured cost.** A broadcast WAV written with the date 2000-01-01 gave a master dated so. The job's warning and the split's report both name the day and where it came from, and `--year` corrects it. No recorder that resets to 2000 was driven.
+
+**Closes when:** a real recorder is seen to do it and its reset date is known. Ledger only.
+
+---
+
+## R-3413. The suggested CUT at a master's end can name a sparse real ending and miss dead air that crosses a part join
+
+**Found:** at the review of #2132, U1254, 2027-01-01.
+
+**The mechanism.** `find_tail` follows the end back through any sound under a second with a silent run of 5 seconds before it. Notes that short and that far apart, or short notes over a pad below -50 dB, read as bumps in dead air. And each part is scanned alone, so a quiet run split by the join into two pieces under 5 seconds is seen in neither.
+
+**Measured cost.** Synthetic only. Ten seconds of music, then a plucked note every 7 seconds for a minute, was suggested as a cut from 0:00:15; a pad at -54 dBFS with a half second note every 8 seconds likewise. Two parts with 5.6 seconds of quiet across their join gave no suggestion for 48 seconds of dead air. Nothing is ever cut, and the warning says to listen from there first. No real closing passage was driven.
+
+**Closes when:** a real recording shows either one, and the scan is tuned on it. Ledger only.
