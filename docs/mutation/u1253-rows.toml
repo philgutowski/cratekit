@@ -18,9 +18,9 @@ description = "measure_filter: leave the peak meter's sample format to ffmpeg, w
 file = "src/cratekit/modules/tools/mastering.py"
 surface = "user"
 tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
-old = '''        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:measure_overall=Peak_level"
+old = '''        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:"
 '''
-new = '''        f"astats=measure_perchannel=none:measure_overall=Peak_level"
+new = '''        f"astats=measure_perchannel=none:"
 '''
 
 [[rows]]

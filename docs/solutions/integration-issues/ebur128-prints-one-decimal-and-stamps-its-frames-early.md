@@ -29,6 +29,9 @@ Read in `f_ebur128.c` from n6.1 to n9.1 and driven on 6.1.1 (U1253).
 - **On silence** the loudness is -70.0, not `-inf`, and so is anything under 400 ms. A
   reader that takes it for a measurement asks for 56 dB of gain.
 - **Its scale ends at +10 LUFS**, so a float source far over full scale reads low.
+- **At a sample that is no number** it stops counting and still exits 0, so a float source
+  with one NaN ten seconds in reads as its first ten seconds. `astats` counts them
+  (`Number_of_NaNs+Number_of_Infs`); refuse unless both are 0.
 - **Only 8.0** reads the first channel's peak for every channel in its C code, the one a
   machine with no x86 assembly runs. 8.0.1 fixed it.
 

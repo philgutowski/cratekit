@@ -412,11 +412,13 @@ def measure_filter() -> str:
     assembly reads the first channel's peak for every channel. The peak is read
     off the same oversampling instead, to the last sample of every channel, and
     in double precision: left to choose, ffmpeg gave astats whole numbers, which
-    cut a float source's peaks off at full scale.
+    cut a float source's peaks off at full scale. It counts the samples that are
+    no number too, since ebur128 stops counting at the first one.
     """
     return (
         f"ebur128=metadata=1,ametadata=print:file=-,aresample={TRUE_PEAK_RATE},"
-        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:measure_overall=Peak_level"
+        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:"
+        f"measure_overall=Peak_level+Number_of_NaNs+Number_of_Infs"
     )
 
 
@@ -460,8 +462,9 @@ def _require_measured(what: str, measured: Loudness) -> None:
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
             f"measuring the {what} did not report {', '.join(missing)}, so its level is "
-            f"unknown and no master is kept; digital silence reads this way, and so does "
-            f"a report cut off before its end",
+            f"unknown and no master is kept; digital silence reads this way, and so do "
+            f"a float recording holding a sample that is no number and a report cut off "
+            f"before its end",
         )
 
 
@@ -568,6 +571,7 @@ def encoder_version(ffmpeg: str, *, timeout: float = 10.0) -> str:
 _SUMMARY_LOUDNESS = re.compile(r"\bI:\s+(\S+) LUFS")
 _SUMMARY_RANGE = re.compile(r"\bLRA:\s+(\S+) LU\b")
 _PEAK_LEVEL = re.compile(r"\bPeak level dB: (\S+)")
+_NOT_NUMBERS = re.compile(r"\bNumber of (?:NaNs|Infs): (\S+)")
 
 #: What ebur128 gives for a signal it never heard above its gate, LUFS.
 UNHEARD_LUFS = -70.0
@@ -582,7 +586,12 @@ def parse_loudness(result: CommandResult) -> Loudness:
     The frames on stdout carry the figure so far, so the last is the whole
     recording's only when it agrees with the summary, printed at the end. A
     recording with nothing over the gate reads -70 exactly, which is no loudness.
+    One holding a sample that is no number is heard only up to it, so none of its
+    figures is the recording's. Those two counts are the last thing printed.
     """
+    counts = [_as_float(count) for count in _NOT_NUMBERS.findall(result.stderr)]
+    if counts != [0.0, 0.0]:
+        return Loudness()
     loudness = _whole(result, "I", _SUMMARY_LOUDNESS)
     heard = loudness is not None and loudness > UNHEARD_LUFS
     peaks = _PEAK_LEVEL.findall(result.stderr)
@@ -1721,6 +1730,9 @@ def notices(report: Report) -> list[dict[str, str]]:
             ),
         })
     peak = report.before.true_peak_db
+    # To the two decimals it is said in: a tone at full scale reads a hair over.
+    if peak is not None:
+        peak = round(peak, 2)
     if peak is not None and peak > CLIPPED_DBTP and report.float_source:
         found.append({"code": "float-peaks-kept", "message": _float_peaks(peak)})
     elif peak is not None and peak > CLIPPED_DBTP:

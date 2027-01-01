@@ -6424,7 +6424,8 @@ held it, and `progress.master` carries both levels and the gain as `target`
 and true peak, are measured from the master as written. One that measures over
 the ceiling is kept and said, as the warning `master-over-ceiling`; one that
 cannot be measured is refused `encoder-failed` and removed, and the recording
-is unchanged.
+is unchanged. A float recording holding a sample that is not a number is
+refused the same way, since its loudness cannot be measured past it.
 
 While a job runs, `crate job show JOB_ID` from another terminal says what it is
 doing as `stage` (`measuring the recording`, `encoding the master`) and when

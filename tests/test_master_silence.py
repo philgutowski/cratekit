@@ -434,7 +434,7 @@ def test_a_clipped_source_and_a_loudness_range_drop_each_print_their_line(tmp_pa
     assert mastering.as_payload(report)["notices"] == mastering.notices(report)
 
 
-@pytest.mark.parametrize("peak", [0.0, -0.5])
+@pytest.mark.parametrize("peak", [0.0, -0.5, 0.0002])  # a full scale tone, oversampled
 def test_full_scale_and_a_two_lu_drop_print_nothing(tmp_path, peak):
     (source,) = _parts(tmp_path, "REC001.wav")
     report = _run([source], _Seen(recorded=measured(-20.0, 9.0, peak), written=measured(-14.0, 7.0, -9.0)))

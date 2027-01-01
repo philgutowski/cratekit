@@ -46,8 +46,9 @@ def _ffmpeg(*args: str) -> bytes:
     return proc.stdout
 
 
-def _synthetic(path: Path, expression: str, seconds: float, codec: str = "pcm_s24le") -> Path:
-    _ffmpeg("-f", "lavfi", "-i", f"aevalsrc='{expression}':s=44100:d={seconds}",
+def _synthetic(path: Path, expression: str, seconds: float, codec: str = "pcm_s24le",
+               rate: int = 44_100) -> Path:
+    _ffmpeg("-f", "lavfi", "-i", f"aevalsrc='{expression}':s={rate}:d={seconds}",
             "-c:a", codec, str(path))
     return path
 
@@ -101,13 +102,43 @@ WHOLE = measured(-14.237, 5.304, 0.0612)
             Loudness(true_peak_db=0.0612), id="frames-cut-off-between",
         ),
         pytest.param(
-            CommandResult(0, WHOLE.stdout[:WHOLE.stdout.rindex("I=-14.2") + 7], WHOLE.stderr),
+            CommandResult(0, WHOLE.stdout[:WHOLE.stdout.rindex("I=-14.2") + 9], WHOLE.stderr),
             Loudness(true_peak_db=0.0612), id="frames-cut-off-in-the-figure",
+        ),
+        pytest.param(
+            CommandResult(0, WHOLE.stdout.replace("I=-14.237", "I=-14.137"), WHOLE.stderr),
+            Loudness(true_peak_db=0.0612), id="frames-a-tenth-away",
+        ),
+        pytest.param(
+            CommandResult(0, WHOLE.stdout, WHOLE.stderr[:WHOLE.stderr.index("612")]),
+            UNKNOWN, id="summary-cut-off-in-the-peak",
+        ),
+        pytest.param(
+            CommandResult(0, WHOLE.stdout, WHOLE.stderr.replace("NaNs: 0.0", "NaNs: 0.5")),
+            UNKNOWN, id="a-sample-that-is-no-number",
         ),
     ],
 )
 def test_a_report_not_whole_or_never_heard_is_unknown(result, expected):
     assert mastering.parse_loudness(result) == expected
+
+
+def test_a_peak_between_samples_is_the_wave_s_own(tmp_path):
+    """A 0.8 tone at a quarter of the rate, every sample 45 degrees off its crest."""
+    found = _measure(_synthetic(
+        tmp_path / "tone.wav", "0.8*min(1,t)*min(1,3-t)*sin(2*PI*12000*t+PI/4)", 3, rate=48_000))
+    assert found.true_peak_db == pytest.approx(20 * math.log10(0.8), abs=0.05)
+
+
+@pytest.mark.parametrize("broken", ["0/0", "1/0"], ids=["nan", "infinity"])
+def test_a_float_recording_with_a_sample_that_is_no_number_is_refused(tmp_path, broken):
+    """ebur128 hears it only up to there, so its level would be the quiet opening's."""
+    source = _synthetic(
+        tmp_path / "REC001.wav",
+        f"if(eq(n,88200),{broken},if(lt(t,2),0.05,0.6)*sin(2*PI*220*t))", 6, "pcm_f32le")
+    with pytest.raises(mastering.MasteringRefused, match="holding a sample that is no number"):
+        mastering.master(source, output_dir=tmp_path / "out")
+    assert not list((tmp_path / "out").iterdir())
 
 
 def test_a_silent_recording_refuses_as_before(tmp_path):
@@ -201,12 +232,17 @@ def test_a_joined_run_tells_every_stage_in_order(tmp_path):
     assert told == list(Stage)
 
 
-def test_a_queue_that_cannot_be_written_costs_the_master_nothing(configured, monkeypatch):
+@pytest.mark.parametrize("named", [False, True], ids=["sqlite", "a-job-that-is-gone"])
+def test_a_queue_that_cannot_be_written_costs_the_master_nothing(configured, monkeypatch, named):
     source = _source(configured.library.root)
     job_id = _queued(source)
     monkeypatch.setattr(mastering, "subprocess_runner", _encoder())
 
+    real = jobs.enter_stage
+
     def broken(store, job_id, stage):
+        if named:
+            real(store, "gone", stage)
         raise sqlite3.OperationalError("database or disk is full")
 
     monkeypatch.setattr(jobs, "enter_stage", broken)
