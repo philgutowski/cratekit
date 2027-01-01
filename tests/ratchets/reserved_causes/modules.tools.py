@@ -80,6 +80,7 @@ KEBAB_LITERALS = {
         'length-read',  # 2026-12-14, U1122.
         'loudness-lowered',  # 2027-01-01, U1251.
         'loudness-range-dropped',
+        'master-over-ceiling',  # 2027-01-01, U1253.
         'normalize-and-encode',
         'output-exists',
         'silence-scan',

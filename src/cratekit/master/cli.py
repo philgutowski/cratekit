@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -34,7 +33,7 @@ from typing import Any
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, jobs
-from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.cause import refuse
 from cratekit.modules.tools import master_split, mastering
 
 #: Payload keys this build freezes, named once so the handler and the argv
@@ -524,7 +523,7 @@ def staging_dir(final: Path, job_id: str, ordinal: int) -> Path:
     return directory
 
 
-def handle(job, item, cfg) -> jobs.Produced:
+def handle(job, item, cfg, tell: mastering.Teller = mastering.untold) -> jobs.Produced:
     """Master one queued recording. The per-item worker behind ``handler_key`` master.
 
     The destination is checked here, with the engine's own name builder, because
@@ -567,10 +566,7 @@ def handle(job, item, cfg) -> jobs.Produced:
     if payload.get(KEEP_SILENCE):
         staged[KEEP_SILENCE] = True
     # The runner is read at call time so a test can stand in for the encoder.
-    reported = run_master(
-        staged, runner=mastering.subprocess_runner,
-        tell=lambda stage: _say_stage(job.job_id, stage),
-    )
+    reported = run_master(staged, runner=mastering.subprocess_runner, tell=tell)
     # The report names where the master will be, and is kept before the master
     # is committed: a report with no master is read only by a drive that saw the
     # item finish, and a later attempt replaces it.
@@ -580,17 +576,9 @@ def handle(job, item, cfg) -> jobs.Produced:
     return jobs.Produced(staged=Path(str(reported["output"])), final=final)
 
 
-def _say_stage(job_id: str, stage: mastering.Stage) -> None:
-    """Put the stage on the running job, where ``crate job show`` reads it (U1253).
-
-    Never the master's business: a queue that cannot be written costs the stage
-    its name and the run nothing.
-    """
-    try:
-        with jobs.open_store() as store:
-            jobs.enter_stage(store, job_id, stage)
-    except (CratekitError, sqlite3.Error, OSError):
-        return
+#: The queue hands this worker ``tell``, which puts each stage on the running job
+#: (U1253): :data:`cratekit.cli.handlers.STAGE_ATTRIBUTE`.
+handle.tells_stage = True  # type: ignore[attr-defined]
 
 
 def _keep_report(cfg, job, item, report: dict[str, Any]) -> None:

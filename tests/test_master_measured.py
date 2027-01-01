@@ -11,6 +11,7 @@ import array
 import json
 import math
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -206,7 +207,7 @@ def test_a_queue_that_cannot_be_written_costs_the_master_nothing(configured, mon
     monkeypatch.setattr(mastering, "subprocess_runner", _encoder())
 
     def broken(store, job_id, stage):
-        raise OSError("no space left")
+        raise sqlite3.OperationalError("database or disk is full")
 
     monkeypatch.setattr(jobs, "enter_stage", broken)
     code, envelope = _drive(["master", str(source), "--job", job_id])
