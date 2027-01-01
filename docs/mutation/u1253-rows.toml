@@ -14,7 +14,7 @@ new = '''    if exact is None or rounded is None:
 
 [[rows]]
 id = "M2_peak_in_whole_numbers"
-description = "measure_filter: leave the peak meter's sample format to ffmpeg, which cuts a float source's peaks off at full scale"
+description = "measure_filter: leave the peak meter's sample format to ffmpeg, which reads whole numbers, cutting a float source's peaks off at full scale and counting no NaN"
 file = "src/cratekit/modules/tools/mastering.py"
 surface = "user"
 tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
