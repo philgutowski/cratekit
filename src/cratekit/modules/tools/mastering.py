@@ -237,10 +237,8 @@ class Report:
     #: the encode, both in seconds (U1122).
     kept_seconds: float | None = None
     master_seconds: float | None = None
-    #: Whether the source is stored in float, and the true peak ceiling the
-    #: master was held to, dBTP; both read by :func:`notices` (U1252).
+    #: Whether the source is stored in float, read by :func:`notices` (U1252).
     float_source: bool = False
-    ceiling_db: float = DEFAULT_SETTINGS.true_peak_db
 
     @property
     def size_reduction(self) -> float:
@@ -1122,7 +1120,7 @@ def _encode(
         source=source, output=target, archived_to=None, before=before,
         after=parse_output_loudness(applied.stderr), source_bytes=probe.size_bytes,
         output_bytes=target.stat().st_size if target.exists() else 0, bit_depth=depth,
-        float_source=probe.is_float, ceiling_db=settings.true_peak_db,
+        float_source=probe.is_float,
     )
 
 
@@ -1321,17 +1319,15 @@ def _loudness_payload(loudness: Loudness) -> dict:
     }
 
 
-def _float_peaks(report: Report, peak: float) -> str:
+def _float_peaks(peak: float) -> str:
     """The sentence for a float source over full scale.
 
-    It vouches for the file alone: a mixer may have clipped before it, and the
-    master's own peak is loudnorm's figure, taken before the last resample.
+    It vouches for the file alone: a mixer may have clipped before it, and
+    nothing measures the finished master's peak.
     """
     return (
         f"the recording peaks at {peak:+.2f} dBTP, above full scale: it is saved in "
-        f"float, which keeps peaks that high instead of cutting them off, and "
-        f"mastering turned it down for the {report.ceiling_db:g} dBTP ceiling "
-        f"before writing the master"
+        f"float, which keeps peaks that high instead of cutting them off"
     )
 
 
@@ -1346,7 +1342,7 @@ def notices(report: Report) -> list[dict[str, str]]:
     found = []
     peak = report.before.true_peak_db
     if peak is not None and peak > CLIPPED_DBTP and report.float_source:
-        found.append({"code": "float-peaks-kept", "message": _float_peaks(report, peak)})
+        found.append({"code": "float-peaks-kept", "message": _float_peaks(peak)})
     elif peak is not None and peak > CLIPPED_DBTP:
         found.append({
             "code": "source-clipped",

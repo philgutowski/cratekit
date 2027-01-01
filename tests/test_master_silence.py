@@ -470,19 +470,10 @@ def test_a_float_source_over_full_scale_is_told_its_peaks_were_kept(tmp_path, co
         "code": "float-peaks-kept",
         "message": (
             "the recording peaks at +7.46 dBTP, above full scale: it is saved in float, "
-            "which keeps peaks that high instead of cutting them off, and mastering turned "
-            "it down for the -1 dBTP ceiling before writing the master"
+            "which keeps peaks that high instead of cutting them off"
         ),
     }
     assert mastering.as_payload(report)["notices"] == [notice]
-
-
-def test_the_float_notice_names_the_ceiling_the_run_was_given(tmp_path):
-    (source,) = _parts(tmp_path, "REC001.wav")
-    runner = _Seen(codec="pcm_f32le", loudnorm=_loudnorm("2.0", "9.0", "9.0"))
-    report = _run([source], runner, settings=mastering.Settings(true_peak_db=-2.5))
-    (notice,) = mastering.notices(report)
-    assert "turned it down for the -2.5 dBTP ceiling" in notice["message"]
 
 
 @pytest.mark.parametrize("peak", ["0.0", "-0.5"])

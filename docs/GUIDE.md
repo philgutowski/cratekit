@@ -6396,9 +6396,8 @@ every part left out, every cut, every run of dead air kept inside a part,
 the master's length against what was kept, and the notices worth hearing: a
 16 or 24 bit source that peaked above 0 dBTP clipped when recorded and
 mastering cannot undo it; a float source (32 or 64 bit) that did keeps those
-peaks instead of cutting them off, and is turned down before the master is
-written (a mixer that clipped before the recorder is not something it can
-tell); and a
+peaks instead of cutting them off (a mixer that clipped before the recorder
+is not something it can tell); and a
 loudness range that fell by more than 2 LU suggests a longer drift window, a
 setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
