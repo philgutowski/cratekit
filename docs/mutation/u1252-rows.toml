@@ -1,0 +1,46 @@
+name = "u1252"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_fixed_point_guard"
+description = "notices: every source over full scale is told float kept its peaks, a fixed point one too"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_fixed_point_source_over_full_scale_keeps_its_notice"]
+old = '''    if peak is not None and peak > CLIPPED_DBTP and report.float_source:
+'''
+new = '''    if peak is not None and peak > CLIPPED_DBTP:
+'''
+
+[[rows]]
+id = "M2_drift_codec"
+description = "_encode: a float source's drift intermediate is written in 24 bits again, which clips an opening peak"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
+old = '''    drift_codec = "pcm_f32le" if probe.is_float else "pcm_s24le"
+'''
+new = '''    drift_codec = "pcm_s24le"
+'''
+
+[[rows]]
+id = "M3_room_width"
+description = "_planned_files: the float intermediate is counted at 3 bytes a sample"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_sources_drift_intermediate_is_float_and_is_given_room"]
+old = '''    width = 4 if probe.is_float else 3
+'''
+new = '''    width = 3
+'''
+
+[[rows]]
+id = "M4_double_precision"
+description = "FLOAT_CODECS: 64 bit float is no longer read as float, so it is told it clipped"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_source_over_full_scale_is_told_its_peaks_were_kept"]
+old = '''frozenset({"pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be"})
+'''
+new = '''frozenset({"pcm_f32le", "pcm_f32be"})
+'''

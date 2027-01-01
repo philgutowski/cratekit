@@ -129,7 +129,7 @@ def _listed_seconds(listing: str, length) -> float:
 
 def _encoder(
     *, encode_returncode: int = 0, encode_writes: bool = True, silences=None, lengths=None,
-    master_seconds=None, loudnorm: str = LOUDNORM, unmeasured=(),
+    master_seconds=None, loudnorm: str = LOUDNORM, unmeasured=(), codec: str = "",
 ):
     """A stand-in ffmpeg and ffprobe that answers each stage on its own terms.
 
@@ -139,7 +139,7 @@ def _encoder(
     is the one the engine expects unless ``master_seconds`` says otherwise.
     ``silences`` is silencedetect's stderr per part name; a part named in
     ``unmeasured`` probes with no length, as a FLAC written to a pipe does, and
-    gives it only when decoded.
+    gives it only when decoded. ``codec`` is every part's codec name.
     """
     known: dict[str, float] = dict(lengths or {})
 
@@ -154,6 +154,7 @@ def _encoder(
                 seconds = master_seconds
             told = "N/A" if Path(argv[-1]).name in unmeasured else seconds
             probed = f"sample_rate=44100\nsample_fmt=s16\nduration={told}\n"
+            probed += f"codec_name={codec}\n" if codec else ""
             return mastering.CommandResult(returncode=0, stdout=probed)
         source = argv[argv.index("-i") + 1] if "-i" in argv else ""
         if command.label == "length-read":
@@ -175,7 +176,7 @@ def _encoder(
             Path(argv[-1]).write_bytes(b"joined")
             return mastering.CommandResult(returncode=0)
         known[Path(argv[-1]).name] = length(source)
-        if "pcm_s24le" in argv:
+        if command.label == "drift-correction":
             Path(argv[-1]).write_bytes(b"intermediate")
             return mastering.CommandResult(returncode=0)
         if encode_writes:

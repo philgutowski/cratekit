@@ -60,6 +60,9 @@ ARCHIVE_DIRNAME = "_originals"
 
 OUTPUT_SUFFIX = "_mastered.flac"
 
+#: The PCM codecs that store a sample above full scale as it was (U1252).
+FLOAT_CODECS = frozenset({"pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be"})
+
 #: The drift filter's accepted smoothing window, in frames. ffmpeg refuses
 #: outside this and refuses an even value.
 DRIFT_WINDOW_RANGE = (3, 301)
@@ -178,6 +181,10 @@ class SourceProbe:
     def is_16_bit(self) -> bool:
         return self.sample_fmt.startswith("s16")
 
+    @property
+    def is_float(self) -> bool:
+        return self.codec in FLOAT_CODECS
+
 
 @dataclass(frozen=True, slots=True)
 class Silence:
@@ -268,6 +275,8 @@ class Report:
     #: the encode, both in seconds (U1122).
     kept_seconds: float | None = None
     master_seconds: float | None = None
+    #: Whether the source is stored in float, read by :func:`notices` (U1252).
+    float_source: bool = False
     #: The recording's day, carried in the master as its date tag, and the dead
     #: air still at its end, which is only ever suggested as a cut (U1254).
     recorded: Recorded | None = None
@@ -878,7 +887,7 @@ def check_room(
 
 #: How much shorter than its kept spans a master may be, seconds.
 LENGTH_TOLERANCE = 0.1
-#: Above this the source clipped, dBTP.
+#: Above this a fixed point source clipped, dBTP; a float one kept the peak.
 CLIPPED_DBTP = 0.0
 #: A loudness range drop beyond this is worth hearing, LU.
 LRA_DROP_LU = 2.0
@@ -1186,7 +1195,8 @@ def _planned_files(
             for span in spans if span.duration > 0
         )
         planned.append(PlannedFile("joined recording", scratch, copied))
-    planned.append(PlannedFile("drift intermediate", scratch, pcm_bytes(kept, probe, width=3)))
+    width = 4 if probe.is_float else 3
+    planned.append(PlannedFile("drift intermediate", scratch, pcm_bytes(kept, probe, width=width)))
     planned.append(PlannedFile("master", target.parent, estimated_output_bytes(kept, probe)))
     return planned
 
@@ -1332,6 +1342,9 @@ def _encode(
 ) -> Report:
     """Drift correct, measure, normalize and encode ``source`` into ``target``."""
     intermediate = scratch / f".{source.stem}.cratekit-drift.wav"
+    # The drift filter starts from a gain of 1, so a float source's peak in its
+    # first frame can leave the filter above full scale; 24 bits would clip it.
+    drift_codec = "pcm_f32le" if probe.is_float else "pcm_s24le"
     try:
         before = _measure(source, ffmpeg=ffmpeg, settings=settings, runner=runner)
         _run_or_refuse(
@@ -1341,9 +1354,9 @@ def _encode(
                 argv=(
                     ffmpeg, "-v", "error", "-y", "-i", str(source),
                     "-af", drift_filter(settings),
-                    # RF64 when needed: a 24 bit intermediate of a long set passes
+                    # RF64 when needed: the intermediate of a long set passes
                     # 4 GiB, and a wrapped header truncates the master silently.
-                    "-c:a", "pcm_s24le", "-rf64", "auto", str(intermediate),
+                    "-c:a", drift_codec, "-rf64", "auto", str(intermediate),
                 ),
             ),
         )
@@ -1372,6 +1385,7 @@ def _encode(
         source=source, output=target, archived_to=None, before=before,
         after=parse_output_loudness(applied.stderr), source_bytes=probe.size_bytes,
         output_bytes=target.stat().st_size if target.exists() else 0, bit_depth=depth,
+        float_source=probe.is_float,
     )
 
 
@@ -1570,16 +1584,31 @@ def _loudness_payload(loudness: Loudness) -> dict:
     }
 
 
+def _float_peaks(peak: float) -> str:
+    """The sentence for a float source over full scale.
+
+    It vouches for the file alone: a mixer may have clipped before it, and
+    nothing measures the finished master's peak.
+    """
+    return (
+        f"the recording peaks at {peak:+.2f} dBTP, above full scale: it is saved in "
+        f"float, which keeps peaks that high instead of cutting them off"
+    )
+
+
 def notices(report: Report) -> list[dict[str, str]]:
     """What a person should hear in the result, each a code and a sentence (U1122).
 
-    A source that clipped cannot be repaired by mastering; a loudness range that
+    A fixed point source over full scale clipped and cannot be repaired by
+    mastering, while a float one kept its peaks (U1252); a loudness range that
     fell by more than ``LRA_DROP_LU`` means the drift stage flattened the set,
     and a longer window flattens it less.
     """
     found = []
     peak = report.before.true_peak_db
-    if peak is not None and peak > CLIPPED_DBTP:
+    if peak is not None and peak > CLIPPED_DBTP and report.float_source:
+        found.append({"code": "float-peaks-kept", "message": _float_peaks(peak)})
+    elif peak is not None and peak > CLIPPED_DBTP:
         found.append({
             "code": "source-clipped",
             "message": (

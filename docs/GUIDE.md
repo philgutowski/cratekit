@@ -6402,10 +6402,13 @@ disk, so neither is a second disk: copy the parts to another one too. After the 
 master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
-the master's length against what was kept, and two notices worth hearing: a
-source that peaked above 0 dBTP clipped when recorded and mastering cannot
-undo it, and a loudness range that fell by more than 2 LU suggests a longer
-drift window, a setting of the engine that the verb does not take yet. Its
+the master's length against what was kept, and the notices worth hearing: a
+16 or 24 bit source that peaked above 0 dBTP clipped when recorded and
+mastering cannot undo it; a float source (32 or 64 bit) that did keeps those
+peaks instead of cutting them off (a mixer that clipped before the recorder
+is not something it can tell); and a
+loudness range that fell by more than 2 LU suggests a longer drift window, a
+setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
 
 Two more warnings come with it. The master carries the day it was recorded as

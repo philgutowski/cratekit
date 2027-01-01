@@ -75,6 +75,7 @@ KEBAB_LITERALS = {
         'encoder-failed',
         'encoder-missing',
         'file-time',  # 2027-01-01, U1254: where the day came from, not a cause.
+        'float-peaks-kept',  # 2027-01-01, U1252.
         'length-check',
         'length-read',  # 2026-12-14, U1122.
         'loudness-range-dropped',
