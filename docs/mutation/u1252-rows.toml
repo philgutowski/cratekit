@@ -35,12 +35,12 @@ new = '''    width = 3
 '''
 
 [[rows]]
-id = "M4_ceiling_claim"
-description = "_float_peaks: the master is said to be within its ceiling whatever it measured"
+id = "M4_double_precision"
+description = "FLOAT_CODECS: 64 bit float is no longer read as float, so it is told it clipped"
 file = "src/cratekit/modules/tools/mastering.py"
 surface = "user"
-tests = ["tests/test_master_silence.py::test_a_float_master_claims_its_ceiling_only_when_the_encode_met_it"]
-old = '''dBTP ceiling" if after <= report.ceiling_db else ""
+tests = ["tests/test_master_silence.py::test_a_float_source_over_full_scale_is_told_its_peaks_were_kept"]
+old = '''frozenset({"pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be"})
 '''
-new = '''dBTP ceiling"
+new = '''frozenset({"pcm_f32le", "pcm_f32be"})
 '''

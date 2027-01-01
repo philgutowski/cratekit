@@ -469,24 +469,20 @@ def test_a_float_source_over_full_scale_is_told_its_peaks_were_kept(tmp_path, co
     assert notice == {
         "code": "float-peaks-kept",
         "message": (
-            "the recording peaks at +7.46 dBTP, above full scale: it is a float recording, "
-            "which keeps peaks that high whole, so nothing was lost, and the master peaks "
-            "at -1.00 dBTP, within its -1 dBTP ceiling"
+            "the recording peaks at +7.46 dBTP, above full scale: it is saved in float, "
+            "which keeps peaks that high instead of cutting them off, and mastering turned "
+            "it down for the -1 dBTP ceiling before writing the master"
         ),
     }
     assert mastering.as_payload(report)["notices"] == [notice]
 
 
-def test_a_float_master_claims_its_ceiling_only_when_the_encode_met_it(tmp_path):
+def test_the_float_notice_names_the_ceiling_the_run_was_given(tmp_path):
     (source,) = _parts(tmp_path, "REC001.wav")
-    over = _loudnorm("2.0", "9.0", "9.0").replace('"-1.0"', '"-0.4"')
-    (notice,) = mastering.notices(_run([source], _Seen(codec="pcm_f32le", loudnorm=over)))
-    assert notice["message"].endswith("so nothing was lost, and the master peaks at -0.40 dBTP")
-    unread = over.replace('"-0.4"', '"-inf"')
-    (notice,) = mastering.notices(
-        _run([source], _Seen(codec="pcm_f32le", loudnorm=unread), overwrite=True)
-    )
-    assert notice["message"].endswith("so nothing was lost")
+    runner = _Seen(codec="pcm_f32le", loudnorm=_loudnorm("2.0", "9.0", "9.0"))
+    report = _run([source], runner, settings=mastering.Settings(true_peak_db=-2.5))
+    (notice,) = mastering.notices(report)
+    assert "turned it down for the -2.5 dBTP ceiling" in notice["message"]
 
 
 @pytest.mark.parametrize("peak", ["0.0", "-0.5"])

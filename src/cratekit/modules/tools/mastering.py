@@ -1322,16 +1322,17 @@ def _loudness_payload(loudness: Loudness) -> dict:
 
 
 def _float_peaks(report: Report, peak: float) -> str:
-    """The sentence for a float source over full scale; the ceiling only when it was met."""
-    told = (
-        f"the recording peaks at {peak:+.2f} dBTP, above full scale: it is a float "
-        f"recording, which keeps peaks that high whole, so nothing was lost"
+    """The sentence for a float source over full scale.
+
+    It vouches for the file alone: a mixer may have clipped before it, and the
+    master's own peak is loudnorm's figure, taken before the last resample.
+    """
+    return (
+        f"the recording peaks at {peak:+.2f} dBTP, above full scale: it is saved in "
+        f"float, which keeps peaks that high instead of cutting them off, and "
+        f"mastering turned it down for the {report.ceiling_db:g} dBTP ceiling "
+        f"before writing the master"
     )
-    after = report.after.true_peak_db
-    if after is None:
-        return told
-    held = f", within its {report.ceiling_db:g} dBTP ceiling" if after <= report.ceiling_db else ""
-    return f"{told}, and the master peaks at {after:+.2f} dBTP{held}"
 
 
 def notices(report: Report) -> list[dict[str, str]]:
