@@ -1,0 +1,45 @@
+name = "u1254"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_clone_verified"
+description = "_cloned: take a clone as the archive without reading it back against the source's digest"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_night.py::test_a_refused_or_wrong_clone_falls_back_to_a_verified_copy"]
+old = '''    if _holds(destination, source_digest):
+        return True
+    destination.unlink(missing_ok=True)'''
+new = '''    if destination.exists():
+        return True
+    destination.unlink(missing_ok=True)'''
+
+[[rows]]
+id = "C2_half_clone_removed"
+description = "_cloned: leave what a refused clone wrote under the archive's name"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_night.py::test_a_refused_or_wrong_clone_falls_back_to_a_verified_copy"]
+old = '''    except OSError:
+        destination.unlink(missing_ok=True)
+        return False'''
+new = '''    except OSError:
+        return False'''
+
+[[rows]]
+id = "C3_clone_free_on_one_device"
+description = "can_clone: count a clone as free between two devices, where the system refuses it"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_night.py::test_a_clone_is_free_only_where_the_call_exists_and_both_ends_are_one_apfs_device"]
+old = '''    return ends[0].device == ends[1].device and all('''
+new = '''    return all('''
+
+[[rows]]
+id = "T1_sound_under_a_second"
+description = "find_tail: follow the dead air back through notes of two seconds, so a quiet closing passage is named as dead air"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_night.py::test_a_real_closing_passage_is_not_reported", "tests/test_master_night.py::test_a_sound_of_a_second_or_more_ends_the_dead_air"]
+old = '''            if edge - end >= TAIL_SOUND_SECONDS:'''
+new = '''            if edge - end >= 3 * TAIL_SOUND_SECONDS:'''
