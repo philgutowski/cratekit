@@ -25,6 +25,7 @@ from cratekit.core.naming import MarkerRule, NameTemplate
 from cratekit.core.taxonomy import default_taxonomy
 from cratekit.modules import tools
 from cratekit.modules.tools import backup, backup_snapshot, mastering, setbuilder
+from tests._loudness import measured
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SRC_ROOT = REPO_ROOT / "src"
@@ -897,9 +898,6 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
     """The stage's whole argv, read off a stand-in runner."""
     source = _synth_wav(tmp_path)
     seen = {}
-    report = '{"input_i" : "-20.0", "input_tp" : "-3.0", "input_lra" : "5.0", ' \
-             '"input_thresh" : "-30.0", "target_offset" : "0.5", ' \
-             '"normalization_type" : "linear"}'
 
     def runner(command):
         seen[command.label] = command.argv
@@ -911,7 +909,7 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
             return mastering.CommandResult(returncode=0, stdout="duration=2.0\n")
         if command.label == "normalize-and-encode":
             Path(command.argv[-1]).write_bytes(b"flac")
-        return mastering.CommandResult(returncode=0, stderr=report)
+        return measured(-20.0, 5.0, -3.0)
 
     mastering.master(source, runner=runner, archive=False)
     argv = seen["normalize-and-encode"]
@@ -919,7 +917,7 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
     chain = argv[argv.index("-af") + 1]
     assert chain.endswith("aformat=sample_fmts=s16:sample_rates=44100,asetnsamples=n=4608:p=0")
     assert argv[argv.index("-frame_size") + 1] == "4608"
-    assert "linear=true" in chain
+    assert chain.startswith("volume=1.950000000dB:precision=double,")
 
 
 def test_a_failed_encode_names_the_ffmpeg_version_and_leaves_the_source(tmp_path, monkeypatch):
@@ -1077,37 +1075,6 @@ def test_an_unreadable_encoder_version_reads_as_unknown(tmp_path):
     mute.write_text("#!/bin/sh\necho nothing useful\n")
     mute.chmod(0o755)
     assert mastering.encoder_version(str(mute)) == "unknown"
-
-
-def test_the_apply_stage_refuses_without_a_complete_measurement():
-    """An incomplete measurement drops the filter out of linear mode silently."""
-    with pytest.raises(mastering.MasteringRefused) as excinfo:
-        mastering.apply_filter(mastering.DEFAULT_SETTINGS, mastering.Loudness(), -14.0)
-    assert excinfo.value.refusal is mastering.Refusal.ENCODER_FAILED
-    assert "linear" in excinfo.value.detail
-
-
-def test_the_loudness_report_is_parsed_as_json_not_grepped():
-    """The defect this port closes."""
-    stderr = (
-        '{\n"input_i" : "-20.0",\n"input_tp" : "-3.0",\n"input_lra" : "5.0",\n'
-        '"input_thresh" : "-30.0",\n"target_offset" : "0.5"\n}\n'
-        '{\n"input_i" : "-14.2",\n"input_tp" : "-1.5",\n"input_lra" : "7.0",\n'
-        '"input_thresh" : "-24.0",\n"target_offset" : "0.2",\n"output_i" : "-14.0"\n}\n'
-    )
-    measured = mastering.parse_loudness(stderr)
-    assert measured.integrated_lufs == -14.2
-    assert measured.true_peak_db == -1.5
-    assert measured.target_offset == 0.2
-    assert mastering.parse_output_loudness(stderr).integrated_lufs == -14.0
-    # A later block without the marker is some other filter's, never the report.
-    assert mastering.parse_loudness(stderr + '{"frames" : "12"}\n').integrated_lufs == -14.2
-
-
-def test_a_silent_signal_reports_unknown_rather_than_negative_infinity():
-    """loudnorm answers "-inf" for silence. That is a fact, not a number."""
-    stderr = '{"input_i" : "-inf", "input_tp" : "-inf", "input_lra" : "0.0"}'
-    assert mastering.parse_loudness(stderr).integrated_lufs is None
 
 
 def test_an_impossible_drift_window_or_a_positive_ceiling_is_refused_at_construction():

@@ -377,7 +377,8 @@ def test_the_suggested_cut_is_told_with_the_day_and_nothing_is_cut(tmp_path):
     told = {row["code"]: row["message"] for row in master_cli.report_warnings(payload)}
     assert "starting at 0:00:11 and named CUT" in told["dead-air-at-end"]
     assert "2026-12-31" in told["recording-date"] and "file time" in told["recording-date"]
-    assert "-metadata date=2026-12-31" in " ".join(runner.commands[-2].argv)
+    (encode,) = [c for c in runner.commands if c.label == "normalize-and-encode"]
+    assert "-metadata date=2026-12-31" in " ".join(encode.argv)
 
 
 def test_keep_silence_measures_no_tail_and_an_older_report_says_no_date(tmp_path):

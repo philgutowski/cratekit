@@ -6,10 +6,10 @@ recoverable from anywhere.
 
 The run, in order: archive the source and verify the copy by content hash;
 correct level drift with a long smoothing window (a short one flattens the music
-itself); measure, then normalize with one linear gain offset under a true peak
-ceiling (a one pass normalization compresses), to a target lowered to what one
-gain can reach and said so when it is (U1251); encode FLAC at the source's own
-bit depth (24 bits on a 16 bit source only makes the file larger than the WAV).
+itself); measure, then move the set by one constant gain under a true peak
+ceiling, to a target lowered to what one gain can reach and said so when it is
+(U1251); encode FLAC at the source's own bit depth (24 bits on a 16 bit source
+only makes the file larger than the WAV); measure the written master (U1253).
 
 Before any of that, every refusal decidable by reading is made (U1122): each
 part is probed and scanned for dead air, a silent run touching a part's edge is
@@ -22,12 +22,13 @@ file system makes one, verified as a copy is. The master carries the day it was
 recorded, and dead air at its end broken by short sounds is reported as a place
 to cut, never cut.
 
-Binaries are resolved rather than assumed on PATH, the loudness report is parsed
-as JSON, an existing output or archive entry is never overwritten or trusted by
-name, and settings are validated at construction rather than minutes into an
-encode. Every subprocess that does the work goes through an injected runner, so
-each decision is testable without encoding audio; the one exception is the
-``-version`` read a failed stage's refusal names, which runs outside it.
+Binaries are resolved rather than assumed on PATH, a loudness report cut off is
+unknown rather than a number, an existing output or archive entry is never
+overwritten or trusted by name, and settings are validated at construction
+rather than minutes into an encode. Every subprocess that does the work goes
+through an injected runner, so each decision is testable without encoding audio;
+the one exception is the ``-version`` read a failed stage's refusal names, which
+runs outside it.
 """
 
 from __future__ import annotations
@@ -35,7 +36,6 @@ from __future__ import annotations
 import ctypes
 import errno
 import hashlib
-import json
 import math
 import os
 import re
@@ -68,8 +68,8 @@ FLOAT_CODECS = frozenset({"pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be"})
 #: outside this and refuses an even value.
 DRIFT_WINDOW_RANGE = (3, 301)
 
-#: The integrated loudness targets loudnorm accepts, LUFS. ffmpeg refuses
-#: outside this only at the first measure pass, naming the filter.
+#: The integrated loudness targets accepted, LUFS. A gain takes any number, so
+#: this is what keeps a mistyped target from mastering a set into silence.
 LUFS_RANGE = (-70.0, -5.0)
 
 #: What a joined recording is called, after the first part's stem, so its master
@@ -96,6 +96,20 @@ class Refusal(StrEnum):
     SPLIT_INVALID = "split-invalid"
 
 
+class Stage(StrEnum):
+    """What a run is doing, as its job says it while it works (U1253)."""
+
+    READING = "reading the recording"
+    ARCHIVING = "archiving the recording"
+    TAIL = "looking for dead air at the end"
+    JOINING = "joining the parts"
+    MEASURING = "measuring the recording"
+    LEVELLING = "levelling the recording"
+    MEASURING_LEVELLED = "measuring the levelled recording"
+    ENCODING = "encoding the master"
+    MEASURING_MASTER = "measuring the master"
+
+
 class MasteringRefused(Exception):
     """A refusal carrying its structured cause and the file it is about."""
 
@@ -115,8 +129,6 @@ class Settings:
     #: True peak ceiling, dBTP. Below zero because inter-sample peaks in a lossy
     #: transcode of this file can exceed the sample peak.
     true_peak_db: float = -1.0
-    #: Loudness range target, LU, widened at the encode to the range measured.
-    loudness_range: float = 11.0
     #: Drift smoothing window, in frames. Odd, within DRIFT_WINDOW_RANGE.
     drift_window: int = 63
     #: Analysis frame length, milliseconds.
@@ -158,8 +170,6 @@ class Loudness:
     integrated_lufs: float | None = None
     loudness_range: float | None = None
     true_peak_db: float | None = None
-    threshold: float | None = None
-    target_offset: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -316,7 +326,7 @@ class Command:
 
     label: str
     argv: tuple[str, ...]
-    #: True when the caller needs stderr, where ffmpeg prints its loudness JSON.
+    #: True when the caller needs the output, where ffmpeg prints its figures.
     capture: bool = True
 
 
@@ -328,6 +338,13 @@ class CommandResult:
 
 
 Runner = Callable[[Command], CommandResult]
+
+#: Told each stage as it begins, so a run that takes minutes can be followed.
+Teller = Callable[[Stage], None]
+
+
+def untold(stage: Stage) -> None:
+    """Nobody is following the run."""
 
 
 def subprocess_runner(command: Command) -> CommandResult:
@@ -382,16 +399,29 @@ def drift_filter(settings: Settings) -> str:
     return f"dynaudnorm=f={settings.frame_ms}:g={settings.drift_window}:p=0.95:m=10.0:s=0.0"
 
 
-def measure_filter(settings: Settings) -> str:
-    """Pass one: measure only, and print the result as JSON."""
+#: The rate the true peak is read at, the one ebur128's own peak meter uses.
+TRUE_PEAK_RATE = 192_000
+
+
+def measure_filter() -> str:
+    """Measure only: loudness and range from ebur128, the true peak from astats (U1253).
+
+    ebur128's summary prints one decimal, so its figures are read off the frames
+    it stamps, at three. Its own peak meter is not used: the frames leave out
+    what follows the last whole tenth of a second, and ffmpeg 8.0 without x86
+    assembly reads the first channel's peak for every channel. The peak is read
+    off the same oversampling instead, to the last sample of every channel, and
+    in double precision: left to choose, ffmpeg gave astats whole numbers, which
+    cut a float source's peaks off at full scale.
+    """
     return (
-        f"loudnorm=I={settings.target_lufs}:TP={settings.true_peak_db}"
-        f":LRA={settings.loudness_range}:print_format=json"
+        f"ebur128=metadata=1,ametadata=print:file=-,aresample={TRUE_PEAK_RATE},"
+        f"aformat=sample_fmts=dbl,astats=measure_perchannel=none:measure_overall=Peak_level"
     )
 
 
-#: Room kept under the peak ceiling, dB: the meter prints two decimals, so the
-#: peak and the loudness it reports may each be off by half of the last one.
+#: Room kept under the peak ceiling, dB, since rounding the master to its own
+#: depth, dither included, moves its samples a little after the gain.
 PEAK_MARGIN_DB = 0.05
 
 
@@ -402,66 +432,36 @@ def chosen_target(settings: Settings, measured: Loudness) -> Target:
     under the ceiling is the most the loudness can rise. Past it a master is
     louder only by compressing the set, which is never done.
     """
-    _require_measured(
-        ("integrated", measured.integrated_lufs), ("true peak", measured.true_peak_db)
-    )
+    _require_measured("levelled recording", measured)
     room = settings.true_peak_db - measured.true_peak_db - PEAK_MARGIN_DB
-    used = min(settings.target_lufs, round(measured.integrated_lufs + room, 2))
+    gain = min(settings.target_lufs - measured.integrated_lufs, room)
     return Target(
-        asked_lufs=settings.target_lufs, used_lufs=used,
-        gain_db=used - measured.integrated_lufs,
+        asked_lufs=settings.target_lufs,
+        used_lufs=min(settings.target_lufs, round(measured.integrated_lufs + gain, 2)),
+        gain_db=gain,
         peak_db=measured.true_peak_db, ceiling_db=settings.true_peak_db,
     )
 
 
-#: The least loudness range handed to loudnorm, LU, its meter's last decimal.
-LEAST_RANGE_LU = 0.01
-#: The threshold loudnorm reads as not given, LUFS, its option's default.
-UNSET_THRESHOLD = -70.0
+def apply_filter(gain_db: float) -> str:
+    """One constant gain, in double precision, so nothing is rounded or cut off before it.
 
-
-def apply_filter(settings: Settings, measured: Loudness, target_lufs: float) -> str:
-    """Pass two: apply one linear gain to ``target_lufs``, with the peak ceiling.
-
-    loudnorm takes ``linear=true`` as a wish. Its ``init`` (af_loudnorm.c, the
-    same from ffmpeg 6.1 to 8.0) is linear only when the measured peak plus the
-    gain is under ``TP``, which ``chosen_target`` sees to, the measured range is
-    at most ``LRA``, and no measured value equals its option's default, which for
-    the range is 0, what a steady recording measures, and for the threshold -70.
-    Both decide the mode and nothing else there, so each is stated so that it
-    never picks the dynamic one.
-    Omitting a measured value drops loudnorm into that mode too.
+    A float source's levelled recording can pass full scale (U1252), and comes
+    back under it here, ahead of any fixed point sample.
     """
-    _require_measured(
-        ("integrated", measured.integrated_lufs), ("true peak", measured.true_peak_db),
-        ("loudness range", measured.loudness_range), ("threshold", measured.threshold),
-        ("target offset", measured.target_offset),
-    )
-    spread = max(measured.loudness_range, LEAST_RANGE_LU)
-    threshold = measured.threshold
-    if threshold == UNSET_THRESHOLD:
-        threshold -= 0.01
-    return (
-        f"loudnorm=I={target_lufs}:TP={settings.true_peak_db}"
-        f":LRA={max(settings.loudness_range, spread)}"
-        f":measured_I={measured.integrated_lufs}"
-        f":measured_TP={measured.true_peak_db}"
-        f":measured_LRA={spread}"
-        f":measured_thresh={threshold}"
-        f":offset={measured.target_offset}"
-        f":linear=true:print_format=json"
-    )
+    return f"volume={gain_db:.9f}dB:precision=double"
 
 
-def _require_measured(*named: tuple[str, float | None]) -> None:
-    """Refuse when the measurement pass left out a value the gain is built from."""
+def _require_measured(what: str, measured: Loudness) -> None:
+    """Refuse when a measurement left out the loudness or the true peak."""
+    named = (("integrated", measured.integrated_lufs), ("true peak", measured.true_peak_db))
     missing = [name for name, value in named if value is None]
     if missing:
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
-            f"the measurement pass did not report {', '.join(missing)}, so a "
-            f"linear normalization cannot be built; applying without them would "
-            f"fall back to dynamic mode and compress the set instead of moving it",
+            f"measuring the {what} did not report {', '.join(missing)}, so its level is "
+            f"unknown and no master is kept; digital silence reads this way, and so does "
+            f"a report cut off before its end",
         )
 
 
@@ -495,11 +495,9 @@ def encoder_args(probe: SourceProbe) -> tuple[tuple[str, ...], str, str]:
 
     The FLAC block size is stated twice (#1167): ``asetnsamples`` cuts every
     frame the chain hands the encoder to the block size, without padding the
-    last, and ``-frame_size`` opens the encoder with it. loudnorm's linear mode
-    hands out a first frame of about two seconds, 88184 samples at 44.1k and
-    95984 at 48k, measured on ffmpeg 6.1; ffmpeg 9.0.2 refused to open the FLAC
-    encoder with exactly those sizes (``invalid block size``), FLAC's largest
-    being 65535. ffmpeg 6.1 cut the frames to the encoder's own size itself.
+    last, and ``-frame_size`` opens the encoder with it. ffmpeg 9.0.2 opened the
+    encoder with the first frame's size and refused one over FLAC's largest,
+    65535, where 6.1 cut the frames itself, so no size is left to a build.
     """
     rate = probe.sample_rate
     block = flac_block_size(rate)
@@ -565,62 +563,55 @@ def encoder_version(ffmpeg: str, *, timeout: float = 10.0) -> str:
     return "unknown"
 
 
-_JSON_BLOCK = re.compile(r"\{[^{}]*\}")
+#: The figures ebur128 prints once at its end, one decimal each, and astats' peak.
+#: None is anchored to its line's start, since ffmpeg logs a line with a prefix.
+_SUMMARY_LOUDNESS = re.compile(r"\bI:\s+(\S+) LUFS")
+_SUMMARY_RANGE = re.compile(r"\bLRA:\s+(\S+) LU\b")
+_PEAK_LEVEL = re.compile(r"\bPeak level dB: (\S+)")
+
+#: What ebur128 gives for a signal it never heard above its gate, LUFS.
+UNHEARD_LUFS = -70.0
+
+#: How far a figure at three decimals may sit from the same one printed at one.
+_PRINTED_APART = 0.051
 
 
-def _last_report(stderr_text: str, marker: str) -> dict | None:
-    """The last JSON object in ffmpeg's stderr carrying ``marker``.
+def parse_loudness(result: CommandResult) -> Loudness:
+    """One measure pass's figures, each None when the report does not hold it whole.
 
-    The last, because ffmpeg prints its block after the encode. Parsed as JSON
-    rather than grepped per key, which could pair values from two blocks.
+    The frames on stdout carry the figure so far, so the last is the whole
+    recording's only when it agrees with the summary, printed at the end. A
+    recording with nothing over the gate reads -70 exactly, which is no loudness.
     """
-    for raw in reversed(_JSON_BLOCK.findall(stderr_text or "")):
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(data, dict) and marker in data:
-            return data
-    return None
-
-
-def parse_loudness(stderr_text: str) -> Loudness:
-    """Read the INPUT half of ffmpeg's loudnorm report out of stderr."""
-    data = _last_report(stderr_text, "input_i")
-    if data is None:
-        return Loudness()
+    loudness = _whole(result, "I", _SUMMARY_LOUDNESS)
+    heard = loudness is not None and loudness > UNHEARD_LUFS
+    peaks = _PEAK_LEVEL.findall(result.stderr)
     return Loudness(
-        integrated_lufs=_as_float(data.get("input_i")),
-        loudness_range=_as_float(data.get("input_lra")),
-        true_peak_db=_as_float(data.get("input_tp")),
-        threshold=_as_float(data.get("input_thresh")),
-        target_offset=_as_float(data.get("target_offset")),
+        integrated_lufs=loudness if heard else None,
+        loudness_range=_whole(result, "LRA", _SUMMARY_RANGE) if heard else None,
+        true_peak_db=_as_float(peaks[-1]) if peaks else None,
     )
 
 
-def parse_output_loudness(stderr_text: str) -> Loudness:
-    """The same report read from its OUTPUT half, for the after figures."""
-    data = _last_report(stderr_text, "output_i")
-    if data is None:
-        return Loudness()
-    return Loudness(
-        integrated_lufs=_as_float(data.get("output_i")),
-        loudness_range=_as_float(data.get("output_lra")),
-        true_peak_db=_as_float(data.get("output_tp")),
-    )
-
-
-def parse_normalization(stderr_text: str) -> str | None:
-    """How the encode says it normalized, ``linear`` or ``dynamic``; None when it does not."""
-    data = _last_report(stderr_text, "normalization_type")
-    return str(data["normalization_type"]) if data is not None else None
+def _whole(result: CommandResult, key: str, summary: re.Pattern[str]) -> float | None:
+    """The last frame's figure for ``key``, when the summary gives the same one."""
+    stamp = f"lavfi.r128.{key}="
+    start = result.stdout.rfind(stamp)
+    end = result.stdout.find("\n", start)
+    printed = summary.findall(result.stderr)
+    if start < 0 or end < 0 or not printed:
+        return None
+    exact, rounded = _as_float(result.stdout[start + len(stamp):end]), _as_float(printed[-1])
+    if exact is None or rounded is None or abs(exact - rounded) > _PRINTED_APART:
+        return None
+    return exact
 
 
 def _as_float(value: object) -> float | None:
     """A finite float, or None. Non-finite is UNKNOWN, not a value.
 
-    loudnorm reports ``-inf`` for silence; None makes the apply stage refuse with
-    a sentence naming what is missing instead of passing infinity to ffmpeg.
+    astats prints ``-inf`` for silence; None makes the run refuse with a sentence
+    naming what is missing instead of passing infinity to ffmpeg.
     """
     try:
         parsed = float(str(value))
@@ -1288,7 +1279,7 @@ def master(
     source: Path | str, *, settings: Settings = DEFAULT_SETTINGS, output_dir: Path | None = None,
     archive: bool = True, archive_dir: Path | None = None, overwrite: bool = False,
     runner: Runner = subprocess_runner, workspace: Path | None = None,
-    keep_silence: bool = False, volumes: VolumeReader | None = None,
+    keep_silence: bool = False, volumes: VolumeReader | None = None, tell: Teller = untold,
 ) -> Report:
     """Master one recording. The source is opened read-only and never modified.
 
@@ -1308,7 +1299,7 @@ def master(
     where = archive_dir or (source.parent / ARCHIVE_DIRNAME)
     return _run(
         [source], target, ffmpeg=ffmpeg, ffprobe=ffprobe, settings=settings, runner=runner,
-        workspace=workspace, keep_silence=keep_silence, volumes=volumes,
+        workspace=workspace, keep_silence=keep_silence, volumes=volumes, tell=tell,
         archive_dir=(lambda _: where) if archive else None,
     )
 
@@ -1316,9 +1307,10 @@ def master(
 def _run(
     paths: Sequence[Path], target: Path, *, ffmpeg: str, ffprobe: str, settings: Settings,
     runner: Runner, workspace: Path | None, keep_silence: bool, volumes: VolumeReader | None,
-    archive_dir: Callable[[Path], Path] | None,
+    archive_dir: Callable[[Path], Path] | None, tell: Teller,
 ) -> Report:
     """Probe, scan and check room for every part, archive each, then join and encode."""
+    tell(Stage.READING)
     probes = [probe_source(p, runner=runner, ffprobe=ffprobe) for p in paths]
     _same_layout(paths, probes)
     spans = tuple(
@@ -1348,31 +1340,37 @@ def _run(
     ) if archive_dir is not None else ()
     room(clones)
 
+    if archive_dir is not None:
+        tell(Stage.ARCHIVING)
     archives = tuple(
         archive_source(p, archive_dir(p), before_copy=copy_instead if p in clones else None)
         for p in paths
     ) if archive_dir else ()
     recorded = recorded_on(paths[0], probes[0], spans[0].duration)
-    tail = None if keep_silence else find_tail(
-        spans, lambda span: _scan(span.path, span.duration, "tail-scan",
-                                  silence_filter(TAIL_QUIET_SECONDS), runner=runner, ffmpeg=ffmpeg),
-    )
+    tail = None
+    if not keep_silence:
+        tell(Stage.TAIL)
+        tail = find_tail(spans, lambda span: _scan(
+            span.path, span.duration, "tail-scan", silence_filter(TAIL_QUIET_SECONDS),
+            runner=runner, ffmpeg=ffmpeg,
+        ))
     kept = sum(span.kept_seconds for span in spans)
     config.mkdir_mounted(target.parent)
     config.mkdir_mounted(scratch)
     if not joined:
         report = _encode(paths[0], target, probes[0], ffmpeg=ffmpeg, settings=settings,
-                         runner=runner, scratch=scratch, recorded=recorded)
+                         runner=runner, scratch=scratch, recorded=recorded, tell=tell)
     else:
         join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
         try:
+            tell(Stage.JOINING)
             kept_parts = [span for span in spans if not span.left_out]
             source = concatenate(
                 [span.path for span in kept_parts], join_dir / joined_name(paths),
                 runner=runner, cuts=[(span.inpoint, span.outpoint) for span in kept_parts],
             )
             report = _encode(source, target, probes[0], ffmpeg=ffmpeg, settings=settings,
-                             runner=runner, scratch=join_dir, recorded=recorded)
+                             runner=runner, scratch=join_dir, recorded=recorded, tell=tell)
         finally:
             shutil.rmtree(join_dir, ignore_errors=True)
     master_seconds = _check_length(target, kept, runner=runner, ffprobe=ffprobe)
@@ -1408,15 +1406,17 @@ def _same_layout(paths: Sequence[Path], probes: Sequence[SourceProbe]) -> None:
 
 def _encode(
     source: Path, target: Path, probe: SourceProbe, *, ffmpeg: str, settings: Settings,
-    runner: Runner, scratch: Path, recorded: Recorded | None,
+    runner: Runner, scratch: Path, recorded: Recorded | None, tell: Teller,
 ) -> Report:
-    """Drift correct, measure, normalize and encode ``source`` into ``target``."""
+    """Drift correct, measure, move by one gain and encode, then measure ``target``."""
     intermediate = scratch / f".{source.stem}.cratekit-drift.wav"
     # The drift filter starts from a gain of 1, so a float source's peak in its
     # first frame can leave the filter above full scale; 24 bits would clip it.
     drift_codec = "pcm_f32le" if probe.is_float else "pcm_s24le"
     try:
-        before = _measure(source, ffmpeg=ffmpeg, settings=settings, runner=runner)
+        tell(Stage.MEASURING)
+        before = _measure(source, ffmpeg=ffmpeg, runner=runner)
+        tell(Stage.LEVELLING)
         _run_or_refuse(
             runner,
             Command(
@@ -1430,11 +1430,12 @@ def _encode(
                 ),
             ),
         )
-        measured = _measure(intermediate, ffmpeg=ffmpeg, settings=settings, runner=runner)
-        chosen = chosen_target(settings, measured)
+        tell(Stage.MEASURING_LEVELLED)
+        chosen = chosen_target(settings, _measure(intermediate, ffmpeg=ffmpeg, runner=runner))
         encoder, conversion, depth = encoder_args(probe)
-        chain = f"{apply_filter(settings, measured, chosen.used_lufs)},{conversion}"
-        applied = _run_or_refuse(
+        chain = f"{apply_filter(chosen.gain_db)},{conversion}"
+        tell(Stage.ENCODING)
+        _run_or_refuse(
             runner,
             Command(
                 label="normalize-and-encode",
@@ -1452,10 +1453,11 @@ def _encode(
         intermediate.unlink(missing_ok=True)
 
     _wrote_or_refuse(target, "normalize-and-encode")
-    _one_gain_or_refuse(target, parse_normalization(applied.stderr))
+    tell(Stage.MEASURING_MASTER)
+    after = _measure_master(target, ffmpeg=ffmpeg, runner=runner)
     return Report(
-        source=source, output=target, archived_to=None, before=before,
-        after=parse_output_loudness(applied.stderr), source_bytes=probe.size_bytes,
+        source=source, output=target, archived_to=None, before=before, after=after,
+        source_bytes=probe.size_bytes,
         output_bytes=target.stat().st_size if target.exists() else 0, bit_depth=depth,
         target=chosen,
         float_source=probe.is_float,
@@ -1497,10 +1499,25 @@ def _check_length(target: Path, kept: float, *, runner: Runner, ffprobe: str) ->
     return seconds
 
 
-def _measure(path: Path, *, ffmpeg: str, settings: Settings, runner: Runner) -> Loudness:
-    argv = (ffmpeg, "-hide_banner", "-nostats", "-i", str(path), "-af", measure_filter(settings))
+def _measure(path: Path, *, ffmpeg: str, runner: Runner) -> Loudness:
+    argv = (ffmpeg, "-hide_banner", "-nostats", "-i", str(path), "-af", measure_filter())
     result = _run_or_refuse(runner, Command(label="measure", argv=(*argv, "-f", "null", "-")))
-    return parse_loudness(result.stderr)
+    return parse_loudness(result)
+
+
+def _measure_master(target: Path, *, ffmpeg: str, runner: Runner) -> Loudness:
+    """The written master, measured; one that cannot be is removed and refused (U1253).
+
+    Its recording measured, so a master that does not was not written as asked.
+    The file is this run's own, so it is never kept as the master.
+    """
+    try:
+        measured = _measure(target, ffmpeg=ffmpeg, runner=runner)
+        _require_measured("written master", measured)
+    except MasteringRefused:
+        target.unlink(missing_ok=True)
+        raise
+    return measured
 
 
 def _run_or_refuse(runner: Runner, command: Command) -> CommandResult:
@@ -1530,26 +1547,6 @@ def _wrote_or_refuse(target: Path, label: str) -> None:
             f"by CRATEKIT_BIN_FFMPEG, is a working ffmpeg with FLAC support.",
             path=target,
         )
-
-
-def _one_gain_or_refuse(target: Path, normalization: str | None) -> None:
-    """Keep the master only when the encode says it moved the set by one gain (U1251).
-
-    Anything else, no report included, may be a compressed set. The file is this
-    run's own and is removed, so it is never kept as the master.
-    """
-    if normalization == "linear":
-        return
-    target.unlink(missing_ok=True)
-    said = f"a {normalization}" if normalization else "no"
-    raise MasteringRefused(
-        Refusal.ENCODER_FAILED,
-        f"the encode reported {said} normalization where one linear gain was asked "
-        f"for, so the set may have been compressed, and the master it wrote was "
-        f"removed. The recording is unchanged; check that the encoder on PATH, or "
-        f"the one named by CRATEKIT_BIN_FFMPEG, is a working ffmpeg.",
-        path=target,
-    )
 
 
 def concatenate(
@@ -1611,6 +1608,7 @@ def master_parts(
     parts: Sequence[Path | str], *, settings: Settings = DEFAULT_SETTINGS,
     output_dir: Path | None = None, overwrite: bool = False, runner: Runner = subprocess_runner,
     workspace: Path | None = None, keep_silence: bool = False, volumes: VolumeReader | None = None,
+    tell: Teller = untold,
 ) -> Report:
     """Master a recording a player split into several files, as one set.
 
@@ -1628,6 +1626,7 @@ def master_parts(
         return master(
             paths[0], settings=settings, output_dir=output_dir, overwrite=overwrite,
             runner=runner, workspace=workspace, keep_silence=keep_silence, volumes=volumes,
+            tell=tell,
         )
 
     for path in paths:
@@ -1659,7 +1658,7 @@ def master_parts(
     ffmpeg, ffprobe = _resolve("ffmpeg", "ffprobe", path=paths[0])
     return _run(
         paths, target, ffmpeg=ffmpeg, ffprobe=ffprobe, settings=settings, runner=runner,
-        workspace=workspace, keep_silence=keep_silence, volumes=volumes,
+        workspace=workspace, keep_silence=keep_silence, volumes=volumes, tell=tell,
         archive_dir=lambda p: p.parent / ARCHIVE_DIRNAME,
     )
 
@@ -1680,8 +1679,7 @@ def _loudness_payload(loudness: Loudness) -> dict:
 def _float_peaks(peak: float) -> str:
     """The sentence for a float source over full scale.
 
-    It vouches for the file alone: a mixer may have clipped before it, and
-    nothing measures the finished master's peak.
+    It vouches for the file alone: a mixer may have clipped before it.
     """
     return (
         f"the recording peaks at {peak:+.2f} dBTP, above full scale: it is saved in "
@@ -1696,7 +1694,8 @@ def notices(report: Report) -> list[dict[str, str]]:
     mastering, while a float one kept its peaks (U1252); a loudness range that
     fell by more than ``LRA_DROP_LU`` means the drift stage flattened the set,
     and a longer window flattens it less. A target one constant gain cannot
-    reach is lowered, and the level used is said (U1251).
+    reach is lowered, and the level used is said (U1251). A written master that
+    measures over its ceiling is kept, and said (U1253).
     """
     found = []
     target = report.target
@@ -1709,6 +1708,16 @@ def notices(report: Report) -> list[dict[str, str]]:
                 f"{target.peak_db:+.2f} dBTP, so that is as loud as one constant gain "
                 f"({target.gain_db:+.2f} dB) goes under the {target.ceiling_db:g} dBTP "
                 f"ceiling, and any louder would compress the set"
+            ),
+        })
+    written = report.after.true_peak_db
+    if target is not None and written is not None and written > target.ceiling_db:
+        found.append({
+            "code": "master-over-ceiling",
+            "message": (
+                f"the written master peaks at {written:+.2f} dBTP, over the "
+                f"{target.ceiling_db:g} dBTP ceiling it was made for: a player or a "
+                f"lossy copy may clip it, so master again at a lower --lufs"
             ),
         })
     peak = report.before.true_peak_db
@@ -1796,15 +1805,13 @@ __all__ = [
     "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "PEAK_MARGIN_DB", "SILENCE_DB", "SILENCE_SECONDS",
     "SOURCE_SUFFIXES",
     "Command", "CommandResult", "Loudness", "MasteringRefused", "PartSpan", "PlannedFile",
-    "Recorded", "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Tail", "Target",
-    "Volume",
+    "Recorded", "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Stage", "Tail",
+    "Target", "Volume",
     "apply_filter", "archive_source", "as_payload", "can_clone", "check_room", "chosen_target",
     "clone_file", "concatenate", "digest",
     "drift_filter", "encoder_args", "estimated_output_bytes", "filesystem_type", "find_tail",
     "flac_block_size", "joined_name", "master", "master_parts", "measure_filter", "notices",
-    "output_exists_detail", "output_path", "parse_loudness", "parse_normalization",
-    "parse_output_loudness",
-    "parse_silences", "plan_span", "planned_output", "probe_source", "read_volume",
+    "output_exists_detail", "output_path", "parse_loudness", "parse_silences", "plan_span", "planned_output", "probe_source", "read_volume",
     "recorded_on", "tagged_day",
-    "scan_span", "silence_filter", "subprocess_runner",
+    "scan_span", "silence_filter", "subprocess_runner", "untold",
 ]

@@ -581,6 +581,18 @@ def transition(
     return get(store, job_id)
 
 
+def enter_stage(store: JobStore, job_id: str, stage: str) -> Job:
+    """Say what a RUNNING job is doing now; ``updated`` is then when it began (U1253).
+
+    Any other state is left alone, read INSIDE the write's transaction, so a job
+    cancelled meanwhile keeps the stage it was cancelled at.
+    """
+    with store.immediate() as conn:
+        if _job_from_row(_job_row(conn, job_id)).state is JobState.RUNNING:
+            _touch(conn, job_id, stage=stage)
+    return get(store, job_id)
+
+
 def reopen(store: JobStore, job_id: str, *, stage: str | None = None) -> Job:
     """The one backward edge: a job whose driver died goes back to queued.
 
@@ -1386,7 +1398,7 @@ __all__ = [
     "Interrupt", "Item", "ItemState", "Job", "Declined", "Parked", "JobState", "JobStore",
     "Produced", "advance", "block", "by_ordinal", "cancel", "child_command", "claim",
     "claim_batch", "close_refused", "command_line", "commit_artifact", "complete_item", "decline_item", "drift", "drive",
-    "driver_lock", "enqueue", "evidence_or_raise", "fail_item", "frozen_config", "get",
+    "driver_lock", "enqueue", "enter_stage", "evidence_or_raise", "fail_item", "frozen_config", "get",
     "interruptible", "items", "join_run", "list_jobs", "lock_path", "log_path", "not_run_warning", "open_store", "read_store",
     "READ_ONLY_TIMEOUT", "read_jobs",
     "progress", "queue_path", "raise_for_state", "read_reports", "reconcile", "release_claims",

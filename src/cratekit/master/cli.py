@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,7 @@ from typing import Any
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, jobs
-from cratekit.core.cause import refuse
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.modules.tools import master_split, mastering
 
 #: Payload keys this build freezes, named once so the handler and the argv
@@ -469,10 +470,14 @@ def _summary(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def run_master(payload: dict[str, Any], *, runner=mastering.subprocess_runner) -> dict:
+def run_master(
+    payload: dict[str, Any], *, runner=mastering.subprocess_runner,
+    tell: mastering.Teller = mastering.untold,
+) -> dict:
     """Do the mastering one queued job asks for, and report what actually happened.
 
-    Takes the payload rather than a job so it is drivable without a job store.
+    Takes the payload rather than a job so it is drivable without a job store;
+    ``tell`` hears each stage as it begins.
     The engine's refusals are translated: ``MasteringRefused`` is not a
     ``CratekitError``, and escaping would report it as ``internal-error``.
     """
@@ -487,6 +492,7 @@ def run_master(payload: dict[str, Any], *, runner=mastering.subprocess_runner) -
             overwrite=bool(payload.get(OVERWRITE)),
             runner=runner,
             keep_silence=bool(payload.get(KEEP_SILENCE)),
+            tell=tell,
         )
     except mastering.MasteringRefused as exc:
         raise refuse(
@@ -561,7 +567,10 @@ def handle(job, item, cfg) -> jobs.Produced:
     if payload.get(KEEP_SILENCE):
         staged[KEEP_SILENCE] = True
     # The runner is read at call time so a test can stand in for the encoder.
-    reported = run_master(staged, runner=mastering.subprocess_runner)
+    reported = run_master(
+        staged, runner=mastering.subprocess_runner,
+        tell=lambda stage: _say_stage(job.job_id, stage),
+    )
     # The report names where the master will be, and is kept before the master
     # is committed: a report with no master is read only by a drive that saw the
     # item finish, and a later attempt replaces it.
@@ -569,6 +578,19 @@ def handle(job, item, cfg) -> jobs.Produced:
     # The path comes off the report, not a second name builder; the engine
     # already refuses an encode that produced nothing.
     return jobs.Produced(staged=Path(str(reported["output"])), final=final)
+
+
+def _say_stage(job_id: str, stage: mastering.Stage) -> None:
+    """Put the stage on the running job, where ``crate job show`` reads it (U1253).
+
+    Never the master's business: a queue that cannot be written costs the stage
+    its name and the run nothing.
+    """
+    try:
+        with jobs.open_store() as store:
+            jobs.enter_stage(store, job_id, stage)
+    except (CratekitError, sqlite3.Error, OSError):
+        return
 
 
 def _keep_report(cfg, job, item, report: dict[str, Any]) -> None:
