@@ -6384,8 +6384,9 @@ work it reads every part, scanning each for dead air, quieter than -50 dB for
 a part silent throughout (a recorder's unfinished temporary file) is left
 out, and a silent run inside a part is kept; `--keep-silence` joins every byte
 instead. The scan decodes each part once, about two minutes for a ten hour
-set, and once more a part whose file does not say its length and the last
-part kept, whose end is then read more closely (below). A part with no
+set, and once more a part whose file does not say its length, and the last
+part kept, whose end is read more closely (below), with any part before it
+that the dead air reaches back into. A part with no
 samples at all is refused; take it off the command line. After those reads, and before the archive is taken or anything is
 written, it refuses `destination-too-small` when a destination cannot hold
 what the run writes: a master estimated over 4 GiB on a FAT32 stick, or less
@@ -6412,13 +6413,16 @@ its date tag, and the warning says which day and how it is known: the first
 part's own date, or with none its file time less its length, since a recorder
 dates a file when it finishes it. A copy that does not keep the file times
 (`cp` without `-p`) makes that the day of the copy. A date before 1990 or
-still to come is a recorder whose clock was never set and counts as no date,
-and a master with neither carries none. And when the master still ends in 30
-seconds or more of dead air, kept because faint bumps broke it into runs, the
-warning gives the time to cut it at on the master's clock, for a last `CUT` row
+still to come counts as no date, and a master with neither carries none; a
+recorder whose clock went back to 2000 is believed, so read the day the
+warning gives. And when the recording ends in 30 seconds or more of dead air
+that faint bumps broke into runs, so that some of it is still in the master,
+the warning gives the time to cut it at on the master's clock, for a last `CUT` row
 of the cue sheet: the end is followed back through any sound shorter than a
-second with 5 seconds of dead air before it, so a quiet closing passage is not
-named. Nothing is cut for it; listen from there first. `--keep-silence` looks
+second with 5 seconds of dead air before it. Music at the end is not named
+while it stays above -50 dB or its sounds last a second, but a last passage of
+short notes far apart can be, which is why nothing is cut for it: listen from
+there first. `--keep-silence` looks
 for no dead air and so names none.
 
 #### Split a mastered night into sets
