@@ -27,9 +27,9 @@ STALL_SECONDS = 120
 #: The loudnorm report the ``seam`` mode's encoder answers every measure pass
 #: with, as ``tests/test_master_cli.py`` does.
 LOUDNORM = (
-    '{"input_i": "-20.0", "input_lra": "5.0", "input_tp": "-3.0", '
+    '{"input_i": "-20.0", "input_lra": "5.0", "input_tp": "-15.0", '
     '"input_thresh": "-30.0", "target_offset": "0.5", "output_i": "-14.0", '
-    '"output_lra": "5.0", "output_tp": "-1.0"}'
+    '"output_lra": "5.0", "output_tp": "-1.0", "normalization_type": "linear"}'
 )
 
 

@@ -425,7 +425,7 @@ def _loudnorm(input_tp: str, input_lra: str, output_lra: str) -> str:
     return json.dumps({
         "input_i": "-20.0", "input_lra": input_lra, "input_tp": input_tp,
         "input_thresh": "-30.0", "target_offset": "0.5", "output_i": "-14.0",
-        "output_lra": output_lra, "output_tp": "-1.0",
+        "output_lra": output_lra, "output_tp": "-1.0", "normalization_type": "linear",
     })
 
 

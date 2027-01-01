@@ -7,7 +7,8 @@ recoverable from anywhere.
 The run, in order: archive the source and verify the copy by content hash;
 correct level drift with a long smoothing window (a short one flattens the music
 itself); measure, then normalize with one linear gain offset under a true peak
-ceiling (a one pass normalization compresses); encode FLAC at the source's own
+ceiling (a one pass normalization compresses), to a target lowered to what one
+gain can reach and said so when it is (U1251); encode FLAC at the source's own
 bit depth (24 bits on a 16 bit source only makes the file larger than the WAV).
 
 Before any of that, every refusal decidable by reading is made (U1122): each
@@ -149,6 +150,23 @@ class Loudness:
 
 
 @dataclass(frozen=True, slots=True)
+class Target:
+    """The loudness one constant gain is taken to, and what bounded it (U1251)."""
+
+    asked_lufs: float
+    used_lufs: float
+    #: The one gain, in dB, from the levelled recording to ``used_lufs``.
+    gain_db: float
+    #: The levelled recording's true peak and the ceiling it stays under, dBTP.
+    peak_db: float
+    ceiling_db: float
+
+    @property
+    def lowered(self) -> bool:
+        return self.used_lufs < self.asked_lufs
+
+
+@dataclass(frozen=True, slots=True)
 class SourceProbe:
     """What ffprobe says about the source, and what the encoder needs from it."""
 
@@ -230,6 +248,8 @@ class Report:
     #: the encode, both in seconds (U1122).
     kept_seconds: float | None = None
     master_seconds: float | None = None
+    #: The loudness asked for and used, and the gain between (U1251).
+    target: Target | None = None
 
     @property
     def size_reduction(self) -> float:
@@ -319,17 +339,65 @@ def measure_filter(settings: Settings) -> str:
     )
 
 
-def apply_filter(settings: Settings, measured: Loudness) -> str:
-    """Pass two: apply the measured offset linearly, with the peak ceiling.
+#: Room kept under the peak ceiling, dB: the meter prints two decimals, so the
+#: peak and the loudness it reports may each be off by half of the last one.
+PEAK_MARGIN_DB = 0.05
 
-    Every measured value is required: omitting one drops loudnorm silently into
-    its dynamic mode, which compresses the set instead of moving it.
+
+def chosen_target(settings: Settings, measured: Loudness) -> Target:
+    """The loudest level up to the one asked that one constant gain can reach (U1251).
+
+    A gain moves the peak as far as it moves the loudness, so the room left
+    under the ceiling is the most the loudness can rise. Past it a master is
+    louder only by compressing the set, which is never done.
     """
-    named = (
+    _require_measured(
+        ("integrated", measured.integrated_lufs), ("true peak", measured.true_peak_db)
+    )
+    room = settings.true_peak_db - measured.true_peak_db - PEAK_MARGIN_DB
+    used = min(settings.target_lufs, round(measured.integrated_lufs + room, 2))
+    return Target(
+        asked_lufs=settings.target_lufs, used_lufs=used,
+        gain_db=used - measured.integrated_lufs,
+        peak_db=measured.true_peak_db, ceiling_db=settings.true_peak_db,
+    )
+
+
+#: The least loudness range handed to loudnorm, LU, its meter's last decimal.
+LEAST_RANGE_LU = 0.01
+
+
+def apply_filter(settings: Settings, measured: Loudness, target_lufs: float) -> str:
+    """Pass two: apply one linear gain to ``target_lufs``, with the peak ceiling.
+
+    loudnorm takes ``linear=true`` as a wish. Its ``init`` (af_loudnorm.c, the
+    same from ffmpeg 6.1 to 8.0) is linear only when the measured peak plus the
+    gain is under ``TP``, which ``chosen_target`` sees to, the measured range is
+    at most ``LRA``, and no measured value equals its option's default, which for
+    the range is 0, what a steady recording measures. The range decides the mode
+    and nothing else there, so it is stated so that it never picks the dynamic one.
+    Omitting a measured value drops loudnorm into that mode too.
+    """
+    _require_measured(
         ("integrated", measured.integrated_lufs), ("true peak", measured.true_peak_db),
         ("loudness range", measured.loudness_range), ("threshold", measured.threshold),
         ("target offset", measured.target_offset),
     )
+    spread = max(measured.loudness_range, LEAST_RANGE_LU)
+    return (
+        f"loudnorm=I={target_lufs}:TP={settings.true_peak_db}"
+        f":LRA={max(settings.loudness_range, spread)}"
+        f":measured_I={measured.integrated_lufs}"
+        f":measured_TP={measured.true_peak_db}"
+        f":measured_LRA={spread}"
+        f":measured_thresh={measured.threshold}"
+        f":offset={measured.target_offset}"
+        f":linear=true:print_format=json"
+    )
+
+
+def _require_measured(*named: tuple[str, float | None]) -> None:
+    """Refuse when the measurement pass left out a value the gain is built from."""
     missing = [name for name, value in named if value is None]
     if missing:
         raise MasteringRefused(
@@ -338,16 +406,6 @@ def apply_filter(settings: Settings, measured: Loudness) -> str:
             f"linear normalization cannot be built; applying without them would "
             f"fall back to dynamic mode and compress the set instead of moving it",
         )
-    return (
-        f"loudnorm=I={settings.target_lufs}:TP={settings.true_peak_db}"
-        f":LRA={settings.loudness_range}"
-        f":measured_I={measured.integrated_lufs}"
-        f":measured_TP={measured.true_peak_db}"
-        f":measured_LRA={measured.loudness_range}"
-        f":measured_thresh={measured.threshold}"
-        f":offset={measured.target_offset}"
-        f":linear=true:print_format=json"
-    )
 
 
 #: FLAC level 8's block length, ms. libavcodec's FLAC encoder picks the largest
@@ -493,6 +551,12 @@ def parse_output_loudness(stderr_text: str) -> Loudness:
         loudness_range=_as_float(data.get("output_lra")),
         true_peak_db=_as_float(data.get("output_tp")),
     )
+
+
+def parse_normalization(stderr_text: str) -> str | None:
+    """How the encode says it normalized, ``linear`` or ``dynamic``; None when it does not."""
+    data = _last_report(stderr_text, "normalization_type")
+    return str(data["normalization_type"]) if data is not None else None
 
 
 def _as_float(value: object) -> float | None:
@@ -1085,8 +1149,9 @@ def _encode(
             ),
         )
         measured = _measure(intermediate, ffmpeg=ffmpeg, settings=settings, runner=runner)
+        chosen = chosen_target(settings, measured)
         encoder, conversion, depth = encoder_args(probe)
-        chain = f"{apply_filter(settings, measured)},{conversion}"
+        chain = f"{apply_filter(settings, measured, chosen.used_lufs)},{conversion}"
         applied = _run_or_refuse(
             runner,
             Command(
@@ -1103,10 +1168,12 @@ def _encode(
         intermediate.unlink(missing_ok=True)
 
     _wrote_or_refuse(target, "normalize-and-encode")
+    _one_gain_or_refuse(target, parse_normalization(applied.stderr))
     return Report(
         source=source, output=target, archived_to=None, before=before,
         after=parse_output_loudness(applied.stderr), source_bytes=probe.size_bytes,
         output_bytes=target.stat().st_size if target.exists() else 0, bit_depth=depth,
+        target=chosen,
     )
 
 
@@ -1178,6 +1245,26 @@ def _wrote_or_refuse(target: Path, label: str) -> None:
             f"by CRATEKIT_BIN_FFMPEG, is a working ffmpeg with FLAC support.",
             path=target,
         )
+
+
+def _one_gain_or_refuse(target: Path, normalization: str | None) -> None:
+    """Keep the master only when the encode says it moved the set by one gain (U1251).
+
+    Anything else, no report included, may be a compressed set. The file is this
+    run's own and is removed, so it is never kept as the master.
+    """
+    if normalization == "linear":
+        return
+    target.unlink(missing_ok=True)
+    said = f"a {normalization}" if normalization else "no"
+    raise MasteringRefused(
+        Refusal.ENCODER_FAILED,
+        f"the encode reported {said} normalization where one linear gain was asked "
+        f"for, so the set may have been compressed, and the master it wrote was "
+        f"removed. The recording is unchanged; check that the encoder on PATH, or "
+        f"the one named by CRATEKIT_BIN_FFMPEG, is a working ffmpeg.",
+        path=target,
+    )
 
 
 def concatenate(
@@ -1310,9 +1397,22 @@ def notices(report: Report) -> list[dict[str, str]]:
 
     A source that clipped cannot be repaired by mastering; a loudness range that
     fell by more than ``LRA_DROP_LU`` means the drift stage flattened the set,
-    and a longer window flattens it less.
+    and a longer window flattens it less. A target one constant gain cannot
+    reach is lowered, and the level used is said (U1251).
     """
     found = []
+    target = report.target
+    if target is not None and target.lowered:
+        found.append({
+            "code": "loudness-lowered",
+            "message": (
+                f"the master is at {target.used_lufs:g} LUFS, not the "
+                f"{target.asked_lufs:g} asked for: the levelled recording peaks at "
+                f"{target.peak_db:+.2f} dBTP, so that is as loud as one constant gain "
+                f"({target.gain_db:+.2f} dB) goes under the {target.ceiling_db:g} dBTP "
+                f"ceiling, and any louder would compress the set"
+            ),
+        })
     peak = report.before.true_peak_db
     if peak is not None and peak > CLIPPED_DBTP:
         found.append({
@@ -1333,6 +1433,15 @@ def notices(report: Report) -> list[dict[str, str]]:
             ),
         })
     return found
+
+
+def _target_payload(target: Target | None) -> dict | None:
+    if target is None:
+        return None
+    return {
+        "asked_lufs": target.asked_lufs, "used_lufs": target.used_lufs,
+        "gain_db": round(target.gain_db, 2),
+    }
 
 
 def _span_payload(span: PartSpan) -> dict:
@@ -1356,6 +1465,7 @@ def as_payload(report: Report) -> dict:
         "archived_to": str(report.archived_to) if report.archived_to else None,
         "bit_depth": report.bit_depth,
         "before": _loudness_payload(report.before), "after": _loudness_payload(report.after),
+        "target": _target_payload(report.target),
         "source_bytes": report.source_bytes, "output_bytes": report.output_bytes,
         "size_reduction": round(report.size_reduction, 6),
         "length": {
@@ -1377,13 +1487,15 @@ def _rounded(seconds: float | None) -> float | None:
 
 __all__ = [
     "ARCHIVE_DIRNAME", "DEFAULT_SETTINGS", "DRIFT_WINDOW_RANGE", "JOINED_SUFFIX", "LUFS_RANGE",
-    "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SILENCE_DB", "SILENCE_SECONDS", "SOURCE_SUFFIXES",
+    "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "PEAK_MARGIN_DB", "SILENCE_DB", "SILENCE_SECONDS",
+    "SOURCE_SUFFIXES",
     "Command", "CommandResult", "Loudness", "MasteringRefused", "PartSpan", "PlannedFile",
-    "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Volume",
-    "apply_filter", "archive_source", "as_payload", "check_room", "concatenate", "digest",
+    "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Target", "Volume",
+    "apply_filter", "archive_source", "as_payload", "check_room", "chosen_target", "concatenate", "digest",
     "drift_filter", "encoder_args", "estimated_output_bytes", "filesystem_type",
     "flac_block_size", "joined_name", "master", "master_parts", "measure_filter", "notices",
-    "output_exists_detail", "output_path", "parse_loudness", "parse_output_loudness",
+    "output_exists_detail", "output_path", "parse_loudness", "parse_normalization",
+    "parse_output_loudness",
     "parse_silences", "plan_span", "planned_output", "probe_source", "read_volume",
     "scan_span", "silence_filter", "subprocess_runner",
 ]

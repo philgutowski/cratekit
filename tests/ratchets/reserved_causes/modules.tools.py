@@ -76,6 +76,7 @@ KEBAB_LITERALS = {
         'encoder-missing',
         'length-check',
         'length-read',  # 2026-12-14, U1122.
+        'loudness-lowered',  # 2027-01-01, U1251.
         'loudness-range-dropped',
         'normalize-and-encode',
         'output-exists',
