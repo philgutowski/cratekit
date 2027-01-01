@@ -12,6 +12,7 @@ import array
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -72,17 +73,26 @@ def test_the_level_used_is_the_loudest_one_gain_reaches(asked, loudness, peak, u
         mastering.Loudness(integrated_lufs=loudness, true_peak_db=peak),
     )
     assert chosen.asked_lufs == asked
-    assert chosen.used_lufs == pytest.approx(used, abs=1e-9)
+    # Exact: the level is printed and handed to ffmpeg, at the meter's two decimals.
+    assert chosen.used_lufs == used
     assert chosen.gain_db == pytest.approx(gain, abs=1e-9)
     assert chosen.lowered is (used < asked)
     assert peak + chosen.gain_db <= -1.0
 
 
-def test_a_recording_with_no_loudness_refuses_rather_than_picking_a_level():
+@pytest.mark.parametrize(
+    ("measured", "missing"),
+    [
+        (mastering.Loudness(true_peak_db=-3.0), "integrated"),
+        (mastering.Loudness(integrated_lufs=-20.0), "true peak"),
+    ],
+    ids=["loudness", "peak"],
+)
+def test_a_measurement_missing_a_value_refuses_rather_than_picking_a_level(measured, missing):
     with pytest.raises(mastering.MasteringRefused) as excinfo:
-        mastering.chosen_target(mastering.DEFAULT_SETTINGS, mastering.Loudness(true_peak_db=-3.0))
+        mastering.chosen_target(mastering.DEFAULT_SETTINGS, measured)
     assert excinfo.value.refusal is mastering.Refusal.ENCODER_FAILED
-    assert "did not report integrated" in excinfo.value.detail
+    assert f"did not report {missing}," in excinfo.value.detail
 
 
 def _encode_filter(seen) -> str:
@@ -204,8 +214,11 @@ def test_no_loudness_range_takes_a_real_encode_out_of_linear(tmp_path, expressio
     assert low <= measured.loudness_range <= high
     chosen = mastering.chosen_target(settings, measured)
     assert not chosen.lowered, "the peak must not be what decides here"
-    chain = mastering.apply_filter(settings, measured, chosen.used_lufs)
-    assert _mode(source, chain) == "linear"
+    # A threshold of -70 is the other value loudnorm reads as not given.
+    for threshold in (measured.threshold, -70.0):
+        stated = replace(measured, threshold=threshold)
+        chain = mastering.apply_filter(settings, stated, chosen.used_lufs)
+        assert _mode(source, chain) == "linear"
 
 
 @pytest.mark.parametrize("hertz", [1000, 11025], ids=["plain-peaks", "peaks-between-samples"])

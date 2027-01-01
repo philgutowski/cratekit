@@ -6393,9 +6393,9 @@ free space than the master and the run's intermediates need. Name
 master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
-the master's length against what was kept, and two notices worth hearing: a
-source that peaked above 0 dBTP clipped when recorded and mastering cannot
-undo it, and a loudness range that fell by more than 2 LU suggests a longer
+the master's length against what was kept, and three notices worth hearing: a
+target lowered for want of room, described below; a source that peaked above 0 dBTP clipped when recorded and mastering cannot
+undo it; and a loudness range that fell by more than 2 LU suggests a longer
 drift window, a setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
 
@@ -6405,7 +6405,7 @@ whose peaks are already near full scale has little room, and a target it
 cannot reach, the default or your own `--lufs`, is lowered to the loudest
 level one gain does reach. The finished job then says so as the warning
 `loudness-lowered`, with the level asked for, the level used and the peak that
-held it, and `progress.master` carries all three numbers as `target`
+held it, and `progress.master` carries both levels and the gain as `target`
 (`asked_lufs`, `used_lufs`, `gain_db`). An encode that reports anything but
 one constant gain is refused `encoder-failed` and its master removed; the
 recording is unchanged.

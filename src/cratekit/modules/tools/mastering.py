@@ -102,7 +102,7 @@ class Settings:
     #: True peak ceiling, dBTP. Below zero because inter-sample peaks in a lossy
     #: transcode of this file can exceed the sample peak.
     true_peak_db: float = -1.0
-    #: Loudness range target, LU. Part of what keeps the normalization linear.
+    #: Loudness range target, LU, widened at the encode to the range measured.
     loudness_range: float = 11.0
     #: Drift smoothing window, in frames. Odd, within DRIFT_WINDOW_RANGE.
     drift_window: int = 63
@@ -365,6 +365,8 @@ def chosen_target(settings: Settings, measured: Loudness) -> Target:
 
 #: The least loudness range handed to loudnorm, LU, its meter's last decimal.
 LEAST_RANGE_LU = 0.01
+#: The threshold loudnorm reads as not given, LUFS, its option's default.
+UNSET_THRESHOLD = -70.0
 
 
 def apply_filter(settings: Settings, measured: Loudness, target_lufs: float) -> str:
@@ -374,8 +376,9 @@ def apply_filter(settings: Settings, measured: Loudness, target_lufs: float) -> 
     same from ffmpeg 6.1 to 8.0) is linear only when the measured peak plus the
     gain is under ``TP``, which ``chosen_target`` sees to, the measured range is
     at most ``LRA``, and no measured value equals its option's default, which for
-    the range is 0, what a steady recording measures. The range decides the mode
-    and nothing else there, so it is stated so that it never picks the dynamic one.
+    the range is 0, what a steady recording measures, and for the threshold -70.
+    Both decide the mode and nothing else there, so each is stated so that it
+    never picks the dynamic one.
     Omitting a measured value drops loudnorm into that mode too.
     """
     _require_measured(
@@ -384,13 +387,16 @@ def apply_filter(settings: Settings, measured: Loudness, target_lufs: float) -> 
         ("target offset", measured.target_offset),
     )
     spread = max(measured.loudness_range, LEAST_RANGE_LU)
+    threshold = measured.threshold
+    if threshold == UNSET_THRESHOLD:
+        threshold -= 0.01
     return (
         f"loudnorm=I={target_lufs}:TP={settings.true_peak_db}"
         f":LRA={max(settings.loudness_range, spread)}"
         f":measured_I={measured.integrated_lufs}"
         f":measured_TP={measured.true_peak_db}"
         f":measured_LRA={spread}"
-        f":measured_thresh={measured.threshold}"
+        f":measured_thresh={threshold}"
         f":offset={measured.target_offset}"
         f":linear=true:print_format=json"
     )
