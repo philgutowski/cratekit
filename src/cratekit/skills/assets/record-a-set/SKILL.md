@@ -12,7 +12,24 @@ Two verbs, in this order. Neither ever changes the recording itself: `master`
 writes a new file beside it and keeps a verified copy of every part, and
 `master split` writes new files from the master and never writes the master.
 
-## 1. Master the recording
+## 1. Copy the parts off the card
+
+A night often exists only on the recorder's card. Work from a copy on the
+computer, in a new folder, never on the card: the safety copy `master` keeps goes beside each
+part, so a run on the card would put it on that same card. Keep the file
+times with `-p`, since a recording with no date of its own is dated by them,
+then compare every copy with its original:
+
+```bash
+cp -p /path/to/card/REC001.wav /path/to/card/REC002.wav /path/to/night/
+shasum -a 256 /path/to/card/REC001.wav /path/to/card/REC002.wav /path/to/night/REC001.wav /path/to/night/REC002.wav
+```
+
+Each part's two sums must be the same. Copy a part again if they differ, and
+go on only when all match. The card and what is on it stay as they are: when
+to clear it is the person's own decision.
+
+## 2. Master the recording
 
 A recorder often splits a long night into several files. Name every part, in
 the order it was recorded; they are joined in the order given and never
@@ -35,12 +52,28 @@ loudest one that fits and says so (`loudness-lowered`): read that warning back
 with both levels. It is not a failure, and running it again louder changes
 nothing.
 
+Read the finished job's warnings to the person:
+
+- **the day it was recorded**, which the split takes its year from. If it is
+  wrong, or the job says it is not known, pass `--year` when splitting.
+- **dead air at the end**, if it names any: a suggested `CUT` time. It was kept,
+  and is dropped only by a `CUT` row the person agrees to after listening from
+  that time.
+- **what was cut from the start of the first part**, which is how far the
+  master's clock runs behind the recorder's.
+
 A single recording that only needs one file per set can skip straight to the
 next step once it is mastered.
 
-## 2. Ask for the cue times and the event
+## 3. Ask for the cue times and the event
 
-Before splitting, ask the person for:
+Hand over the master first, and say that every cue time is read from the
+master's clock, not from the raw parts. Name the offset: when 13 minutes 20
+seconds were cut from the start, a moment the first part shows at 1:13:20 is at
+1:00:00 in the master. A later part's times also move by everything kept
+before it, so have the person play the master rather than work those out.
+
+Then ask the person for:
 
 - **who played when**: each set's start as `H:MM:SS` (fractional seconds are
   fine) and the DJ's name, in play order. A span to drop, such as a break or a
@@ -60,7 +93,7 @@ start	dj
 5:20:00	First DJ
 ```
 
-## 3. Split the night into sets
+## 4. Split the night into sets
 
 ```bash
 crate master split /path/to/REC001_set_mastered.flac --cues /path/to/cues.tsv --event "Event, Town" --release 016 --artwork /path/to/cover.jpg
@@ -72,24 +105,28 @@ second by default), the cue file is empty, or a file it would write already
 exists (say `--overwrite` only when replacing them is meant). Read the refusal
 back to the person and fix the cue file rather than guessing a time.
 
-It writes a `FLAC` folder, the upload SoundCloud recommends, and an `MP3 320`
-folder, about a third of the size, for a slow connection or for sharing;
-`--formats flac` writes one. Each file fades in and out at its ends and is
+It writes a `FLAC` folder, the upload SoundCloud recommends. Only when the
+person also wants an `MP3 320` folder, about a third of the size, for a slow
+connection or for sharing, say `--formats flac,mp3`; the MP3s take most of the
+time. The report names the year in the tags and where it came from: check it
+with the person when the night ran into a new year. Each file fades in and out at its ends and is
 otherwise the master's own samples.
 
-## 4. Hand over the upload
+## 5. Hand over the upload
 
 Uploading stays the person's act, and the report ends with its steps. Read
 them back, and read out every warning: a file over 4 GB uncompressed or 24
 hours is one SoundCloud refuses, and the allowance line says whether the
-account's plan covers the total length. Then:
+account's plan covers the total length. Then, in this order:
 
-- drag every file of the `FLAC` folder onto SoundCloud's upload page at once;
-  it becomes an album, each title taken from its file name;
-- drag the cover onto the artwork box;
-- set the album link and a release date, without which SoundCloud will not
-  save the album;
-- allow about an hour for a 4 GB night.
+1. The person drags every file of the `FLAC` folder onto SoundCloud's upload
+   page at once; it becomes an album, each title taken from its file name.
+2. The person drags the cover onto the artwork box.
+3. A session may fill the text fields and the album link, if the person asks.
+4. The person presses the button that publishes.
+5. On the album's own page, after publishing, the release date is set;
+   SoundCloud will not save an album edit without one.
 
-The browser extension cannot place these files, so a session may fill only the
-text fields of the upload form, never pick the files.
+Allow about an hour for a 4 GB night. The browser extension cannot place these
+files, so a session never picks the files, and never uploads or publishes on
+its own.

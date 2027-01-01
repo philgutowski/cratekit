@@ -123,7 +123,8 @@ def build(parser, entry) -> None:
     )
     split.add_argument(
         "--year", type=int, default=None, metavar="YYYY",
-        help="split only: the year tag; this year by default",
+        help="split only: the year tag; the year the master says it was recorded by "
+        "default, or this year when it carries no date",
     )
     split.add_argument(
         "--fade", type=float, default=None, metavar="SECONDS",
@@ -132,7 +133,8 @@ def build(parser, entry) -> None:
     )
     split.add_argument(
         "--formats", default=None, metavar="LIST",
-        help=f"split only: {','.join(master_split.FORMATS)} by default, comma separated",
+        help=f"split only: {' or '.join(master_split.FORMATS)}, or both comma separated; "
+        f"{','.join(master_split.DEFAULT_FORMATS)} by default",
     )
     split.add_argument(
         "--artwork", default=None, metavar="IMAGE",
@@ -344,7 +346,9 @@ def split_night(ctx, masters: Sequence[str]) -> Envelope:
             steps=("pass --cues naming a readable tab separated text file",), origin=_ORIGIN,
             detail={"path": str(cue_path)},
         ) from exc
-    formats = args.formats.split(",") if args.formats is not None else master_split.FORMATS
+    formats = args.formats.split(",") if args.formats is not None else (
+        master_split.DEFAULT_FORMATS
+    )
     try:
         report = master_split.split(
             Path(masters[0]), cue_text,
@@ -379,8 +383,9 @@ def report_warnings(report: dict[str, Any]) -> list[dict[str, str]]:
     """What a finished master's report says a person should hear, as warnings.
 
     The engine's notices, every part left out or cut at an edge, every run of
-    dead air kept inside a part, and the length kept against the length read
-    back. A warning rather than a data key, as the join order is.
+    dead air kept inside a part, the length kept against the length read back,
+    dead air still at the master's end as the cue row that would drop it, and
+    the day the master says it was recorded (U1254). A warning rather than a data key, as the join order is.
     """
     told = [dict(notice) for notice in report.get("notices") or ()]
     for span in report.get("silence") or ():
@@ -419,14 +424,48 @@ def report_warnings(report: dict[str, Any]) -> list[dict[str, str]]:
                 f"{_seconds(length.get('kept_seconds'))} of recording kept"
             ),
         })
+    tail = report.get("tail")
+    if tail:
+        cut_at = master_split.format_timestamp(tail["cut_at"])
+        told.append({
+            "code": "dead-air-at-end",
+            "message": (
+                f"the master's last {_seconds(tail['seconds'])} are quieter than "
+                f"{mastering.SILENCE_DB:g} dB but for sounds shorter than a second, and were kept; to drop them from a split, end the "
+                f"cue file with a row starting at {cut_at} and named {master_split.CUT}, "
+                f"after listening from there"
+            ),
+        })
+    # A report kept by an older build has no such key, and says nothing of it.
+    if "recorded" in report:
+        told.append(_recorded_warning(report["recorded"]))
     return told
+
+
+def _recorded_warning(recorded: dict[str, str] | None) -> dict[str, str]:
+    """The day the master carries, which a split takes its year from, and how it is known."""
+    if not recorded:
+        message = (
+            "neither the recording nor its file time says when it was recorded, so the "
+            "master carries no date; pass --year when splitting it"
+        )
+    elif recorded["from"] == "metadata":
+        message = f"the master is dated {recorded['date']}, from the recording's own metadata"
+    else:
+        message = (
+            f"the master is dated {recorded['date']}, from the first part's file time; a "
+            f"copy that did not keep the file times makes this the day it was copied, so "
+            f"pass --year when splitting if it is wrong"
+        )
+    return {"code": "recording-date", "message": message}
 
 
 def _summary(report: dict[str, Any]) -> dict[str, Any]:
     """The part of a report the finished job's data carries."""
     return {
         key: report.get(key)
-        for key in ("output", "length", "silence", "notices", "before", "after", "target")
+        for key in ("output", "length", "silence", "notices", "before", "after", "target",
+                    "recorded", "tail")
     }
 
 
