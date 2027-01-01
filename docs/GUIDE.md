@@ -6399,6 +6399,17 @@ undo it, and a loudness range that fell by more than 2 LU suggests a longer
 drift window, a setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
 
+A master is the levelled recording moved by one constant gain, never
+compressed to get louder. The gain keeps the true peak under -1 dBTP, so a set
+whose peaks are already near full scale has little room, and a target it
+cannot reach, the default or your own `--lufs`, is lowered to the loudest
+level one gain does reach. The finished job then says so as the warning
+`loudness-lowered`, with the level asked for, the level used and the peak that
+held it, and `progress.master` carries all three numbers as `target`
+(`asked_lufs`, `used_lufs`, `gain_db`). An encode that reports anything but
+one constant gain is refused `encoder-failed` and its master removed; the
+recording is unchanged.
+
 #### Split a mastered night into sets
 
 ```bash

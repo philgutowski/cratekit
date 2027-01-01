@@ -28,6 +28,12 @@ is cut at the join, and a part that is silent throughout is left out; say
 `--keep-silence` to keep every byte. The finished job names the master,
 `<first part>_set_mastered.flac` for several parts, and what it cut.
 
+It levels the night to -14 LUFS, or to `--lufs`, with one constant gain and
+never compresses it. When the peaks leave no room for that level it uses the
+loudest one that fits and says so (`loudness-lowered`): read that warning back
+with both levels. It is not a failure, and running it again louder changes
+nothing.
+
 A single recording that only needs one file per set can skip straight to the
 next step once it is mastered.
 
