@@ -74,6 +74,7 @@ KEBAB_LITERALS = {
         'drift-correction',
         'encoder-failed',
         'encoder-missing',
+        'file-time',  # 2027-01-01, U1254: where the day came from, not a cause.
         'length-check',
         'length-read',  # 2026-12-14, U1122.
         'loudness-range-dropped',
@@ -84,6 +85,7 @@ KEBAB_LITERALS = {
         'source-missing',
         'source-unsupported',
         'split-invalid',  # 2026-12-14, U1123.
+        'tail-scan',  # 2027-01-01, U1254, a stage's label.
         'utf-8',
     ],
     'modules/tools/master_split.py': [  # 2026-12-14, U1123

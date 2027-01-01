@@ -120,7 +120,7 @@ def _refused(tmp_path: Path, stand: Stand, cues: str = CUES, **kwargs) -> master
 
 def test_the_night_gives_seven_lettered_files_per_format_in_play_order(tmp_path):
     stand = Stand()
-    report = _split(tmp_path, stand)
+    report = _split(tmp_path, stand, formats=ms.FORMATS)
     folder = tmp_path / "016 - Harbour Lights, Testport"
     assert report.output_dir == folder
     for fmt, suffix in (("FLAC", ".flac"), ("MP3 320", ".mp3")):
@@ -172,7 +172,7 @@ def _option(argv, flag):
 
 def test_each_format_is_encoded_as_the_brief_says_with_both_fades_and_fresh_tags(tmp_path):
     stand = Stand()
-    _split(tmp_path, stand, fade=2.0)
+    _split(tmp_path, stand, fade=2.0, formats=ms.FORMATS)
     flac = [list(c.argv) for c in stand.encodes() if c.label == "split-flac"]
     mp3 = [list(c.argv) for c in stand.encodes() if c.label == "split-mp3"]
     assert len(flac) == len(mp3) == 7
@@ -221,7 +221,7 @@ def test_artwork_is_cropped_square_and_embedded_in_both_formats(tmp_path):
 def test_files_encode_six_at_a_time(tmp_path):
     stand = Stand()
     stand.delay = 0.05
-    _split(tmp_path, stand)
+    _split(tmp_path, stand, formats=ms.FORMATS)
     assert ms.PARALLEL == 6
     assert stand.most == 6
 
@@ -274,10 +274,10 @@ def test_an_existing_output_is_refused_and_replaced_only_under_overwrite(tmp_pat
     kept = tmp_path / "016 - Harbour Lights, Testport" / "MP3 320" / f"016d - {EVENT} · Cleo.mp3"
     kept.parent.mkdir(parents=True)
     kept.write_bytes(b"kept")
-    refusal = _refused(tmp_path, Stand())
+    refusal = _refused(tmp_path, Stand(), formats=ms.FORMATS)
     assert refusal.refusal is mastering.Refusal.OUTPUT_EXISTS
     assert kept.read_bytes() == b"kept"
-    _split(tmp_path, Stand(), overwrite=True)
+    _split(tmp_path, Stand(), overwrite=True, formats=ms.FORMATS)
     assert kept.read_bytes() != b"kept"
 
 
@@ -335,7 +335,7 @@ def test_a_failed_encode_keeps_no_file_and_leaves_an_overwritten_one_alone(tmp_p
     kept.write_bytes(b"kept")
     stand = Stand(fail=lambda argv: "Cleo" in argv[-1] and argv[-1].endswith(".mp3"))
     with pytest.raises(mastering.MasteringRefused) as caught:
-        _split(tmp_path, stand, overwrite=True)
+        _split(tmp_path, stand, overwrite=True, formats=ms.FORMATS)
     assert caught.value.refusal is mastering.Refusal.ENCODER_FAILED
     assert kept.read_bytes() == b"kept"
     left = sorted(p.name for p in (tmp_path / "016 - Harbour Lights, Testport").rglob("*.*"))
@@ -345,7 +345,7 @@ def test_a_failed_encode_keeps_no_file_and_leaves_an_overwritten_one_alone(tmp_p
 def test_a_file_whose_length_is_off_its_span_keeps_nothing(tmp_path):
     stand = Stand(skew=0.2)
     with pytest.raises(mastering.MasteringRefused) as caught:
-        _split(tmp_path, stand)
+        _split(tmp_path, stand, formats=ms.FORMATS)
     assert caught.value.refusal is mastering.Refusal.ENCODER_FAILED
     assert "read back" in caught.value.detail
     assert not [p for p in tmp_path.rglob("*") if p.is_file() and p.suffix in (".flac", ".mp3")
@@ -366,7 +366,7 @@ def test_an_mp3_may_run_one_frame_past_its_span_and_a_flac_may_not(tmp_path):
 
 
 def test_the_report_names_every_file_its_size_and_each_formats_upload_size(tmp_path):
-    report = _split(tmp_path, Stand())
+    report = _split(tmp_path, Stand(), formats=ms.FORMATS)
     rows = ms.checks(report)
     files = [r for r in rows if r["status"] == "ok"]
     assert len(files) == 14 and all("100 B" not in r["detail"] for r in files)
@@ -386,7 +386,7 @@ def test_a_ten_hour_night_is_over_the_free_and_artist_allowance():
 
 def test_a_set_over_soundclouds_file_limits_is_a_line_to_act_on_not_a_refusal(tmp_path):
     cues = "0:00:00\tAda\n7:00:00\tBram\n"
-    report = _split(tmp_path, Stand(seconds=8 * 3600), cues)
+    report = _split(tmp_path, Stand(seconds=8 * 3600), cues, formats=ms.FORMATS)
     codes = [w["code"] for w in ms.soundcloud_warnings(report)]
     assert codes == ["soundcloud-file-too-large"], "one per set, read once, not per format"
     long_cues = "0:00:00\tAda\n25:00:00\tBram\n"
@@ -399,8 +399,10 @@ def test_a_set_over_soundclouds_file_limits_is_a_line_to_act_on_not_a_refusal(tm
 def test_the_report_ends_with_the_soundcloud_steps(tmp_path):
     report = _split(tmp_path, Stand())
     steps = ms.upload_steps(report)
-    assert "FLAC" in steps[0] and "album" in steps[0]
-    assert "release date" in steps[2]
+    # The order that works: the files, the cover, the text, and the date once it is published.
+    for step, word in zip(steps, ("plan", "FLAC", "cover", "fields", "after publishing"), strict=False):
+        assert word in step
+    assert "release date" in steps[4]
     assert ms.checks(report)[-1]["key"] == f"soundcloud-step-{len(steps)}"
 
 
@@ -562,7 +564,7 @@ def test_a_format_folder_holding_files_this_split_would_not_write_is_refused(tmp
 def test_a_failed_run_removes_the_folders_it_made(tmp_path):
     stand = Stand(fail=lambda argv: argv[-1].endswith(".mp3"))
     with pytest.raises(mastering.MasteringRefused):
-        _split(tmp_path, stand)
+        _split(tmp_path, stand, formats=ms.FORMATS)
     assert not (tmp_path / "016 - Harbour Lights, Testport").exists()
 
 
@@ -625,7 +627,7 @@ def test_a_dj_name_opening_with_a_dot_is_written(tmp_path):
 def test_a_failed_run_removes_every_parent_folder_it_made(tmp_path):
     stand = Stand(fail=lambda argv: argv[-1].endswith(".mp3"))
     with pytest.raises(mastering.MasteringRefused):
-        _split(tmp_path, stand, output_dir=tmp_path / "a" / "b" / "album")
+        _split(tmp_path, stand, formats=ms.FORMATS, output_dir=tmp_path / "a" / "b" / "album")
     assert not (tmp_path / "a").exists()
 
 

@@ -16,6 +16,11 @@ cut at the join and a part silent throughout is left out, and the destination is
 checked for room and for a file size cap before the archive is taken. After the
 encode the master's length is read back and compared with what was kept.
 
+A night kept on one disk costs it once (U1254): the archive is a clone where the
+file system makes one, verified as a copy is. The master carries the day it was
+recorded, and dead air at its end broken by short sounds is reported as a place
+to cut, never cut.
+
 Binaries are resolved rather than assumed on PATH, the loudness report is parsed
 as JSON, an existing output or archive entry is never overwritten or trusted by
 name, and settings are validated at construction rather than minutes into an
@@ -26,15 +31,20 @@ each decision is testable without encoding audio; the one exception is the
 
 from __future__ import annotations
 
+import ctypes
+import errno
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 
@@ -161,6 +171,8 @@ class SourceProbe:
     #: Seconds, from the container. Read so the dead air at the end of a part
     #: can be cut and the master's length checked against what was kept.
     duration: float | None = None
+    #: The container's date tag as written, a broadcast WAV's own date included.
+    date_tag: str = ""
 
     @property
     def is_16_bit(self) -> bool:
@@ -208,6 +220,32 @@ class PartSpan:
 
 
 @dataclass(frozen=True, slots=True)
+class Recorded:
+    """The day a night was recorded, ``YYYY-MM-DD`` or a year alone, and how it is known."""
+
+    day: str
+    #: ``metadata`` for the first part's own tag, ``file-time`` for its file's time.
+    source: str
+
+    @property
+    def year(self) -> int:
+        return int(self.day[:4])
+
+
+@dataclass(frozen=True, slots=True)
+class Tail:
+    """Dead air the master ends on, in seconds on the master's own clock (U1254)."""
+
+    start: float
+    end: float
+
+    @property
+    def cue(self) -> int:
+        """The whole second to cut at, rounded up so no music is cut."""
+        return math.ceil(self.start)
+
+
+@dataclass(frozen=True, slots=True)
 class Report:
     """Before and after, so the result is checkable rather than asserted."""
 
@@ -230,6 +268,10 @@ class Report:
     #: the encode, both in seconds (U1122).
     kept_seconds: float | None = None
     master_seconds: float | None = None
+    #: The recording's day, carried in the master as its date tag, and the dead
+    #: air still at its end, which is only ever suggested as a cut (U1254).
+    recorded: Recorded | None = None
+    tail: Tail | None = None
 
     @property
     def size_reduction(self) -> float:
@@ -522,9 +564,9 @@ _SILENCE_START = re.compile(r"silence_start:\s*(-?[0-9.]+)")
 _SILENCE_END = re.compile(r"silence_end:\s*(-?[0-9.]+)")
 
 
-def silence_filter() -> str:
-    """The scan's filter: dead air below ``SILENCE_DB`` for ``SILENCE_SECONDS``."""
-    return f"silencedetect=noise={SILENCE_DB:g}dB:d={SILENCE_SECONDS:g}"
+def silence_filter(seconds: float = SILENCE_SECONDS) -> str:
+    """The scan's filter: dead air below ``SILENCE_DB`` for ``seconds``."""
+    return f"silencedetect=noise={SILENCE_DB:g}dB:d={seconds:g}"
 
 
 def parse_silences(stderr_text: str, duration: float) -> tuple[Silence, ...]:
@@ -569,6 +611,98 @@ def plan_span(path: Path, duration: float, silences: Iterable[Silence]) -> PartS
 def whole_span(path: Path, duration: float) -> PartSpan:
     """A part joined byte for byte, as ``keep_silence`` asks."""
     return PartSpan(path=path, duration=duration)
+
+
+# Dead air at the master's end, broken by short sounds (U1254)
+
+#: The dead air that must stand on each side of a sound for it to be isolated,
+#: seconds: longer than a pause a closing passage leaves between its notes.
+TAIL_QUIET_SECONDS = 5.0
+#: A sound this long or longer is not a bump, so the dead air ends at it, seconds.
+TAIL_SOUND_SECONDS = 1.0
+
+
+def find_tail(
+    spans: Sequence[PartSpan], quiet: Callable[[PartSpan], Sequence[Silence]]
+) -> Tail | None:
+    """The dead air the master ends on, followed back through isolated short sounds.
+
+    ``quiet`` reads one part's runs of ``TAIL_QUIET_SECONDS`` or more, and is
+    asked from the last part back only as far as the dead air reaches. Dead air
+    already cut from the last part's end counts towards ``SILENCE_SECONDS``, but
+    the tail given is only what the master still holds.
+    """
+    kept = [span for span in spans if not span.left_out]
+    if not kept:
+        return None
+    total = offset = edge = sum(span.kept_seconds for span in kept)
+    for span in reversed(kept):
+        offset -= span.kept_seconds
+        begins = span.inpoint or 0.0
+        for run in reversed(quiet(span)):
+            start = offset + max(0.0, run.start - begins)
+            end = offset + min(span.kept_seconds, run.end - begins)
+            if end <= start:
+                continue
+            if edge - end >= TAIL_SOUND_SECONDS:
+                break
+            edge = start
+        if edge - offset >= TAIL_SOUND_SECONDS:
+            break
+    last = kept[-1]
+    already_cut = last.duration - last.outpoint if last.outpoint is not None else 0.0
+    if edge >= total or total - edge + already_cut < SILENCE_SECONDS:
+        return None
+    return Tail(start=edge, end=total)
+
+
+# The day it was recorded (U1254)
+
+#: A date before this year is a recorder whose clock was never set.
+EARLIEST_YEAR = 1990
+
+_DAY = re.compile(r"\s*(\d{4})(?:[-_:/. ]?(\d{2})[-_:/. ]?(\d{2}))?(?!\d)")
+
+
+def _today() -> date:
+    return date.today()
+
+
+def _known_day(day: date) -> bool:
+    # A day ahead is a clock in another time zone; further is a clock set wrong.
+    return day.year >= EARLIEST_YEAR and day <= _today() + timedelta(days=1)
+
+
+def tagged_day(text: str) -> str | None:
+    """A date tag as ``YYYY-MM-DD``, or its year alone, or None when it names no usable day."""
+    found = _DAY.match(text or "")
+    if found is None:
+        return None
+    year, month, day = found.groups()
+    if month is not None:
+        try:
+            whole = date(int(year), int(month), int(day))
+        except ValueError:
+            pass
+        else:
+            return whole.isoformat() if _known_day(whole) else None
+    return year if EARLIEST_YEAR <= int(year) <= _today().year else None
+
+
+def recorded_on(path: Path, probe: SourceProbe, duration: float) -> Recorded | None:
+    """The day the recording began: its own date tag, or else its file time, or None.
+
+    A recorder's file time is when the part was finished, so the part's length is
+    taken off it: a part running past midnight on 31 December began in the old year.
+    """
+    tagged = tagged_day(probe.date_tag)
+    if tagged is not None:
+        return Recorded(day=tagged, source="metadata")
+    try:
+        began = datetime.fromtimestamp(path.stat().st_mtime - duration).date()
+    except (OSError, ValueError, OverflowError):
+        return None
+    return Recorded(day=began.isoformat(), source="file-time") if _known_day(began) else None
 
 
 # The destination's room, read before any work (U1122)
@@ -694,7 +828,13 @@ def _mib(size: int) -> str:
     return f"{size / (1 << 20):,.0f} MiB"
 
 
-def check_room(planned: Sequence[PlannedFile], volumes: VolumeReader) -> None:
+#: What a room refusal promises when nothing has been done yet.
+NOTHING_DONE = "nothing was archived and nothing was written"
+
+
+def check_room(
+    planned: Sequence[PlannedFile], volumes: VolumeReader, *, promise: str = NOTHING_DONE
+) -> None:
     """Refuse when a planned file passes its file system's cap or a volume lacks room.
 
     Files on one device are summed, since the run holds them at once: the joined
@@ -711,7 +851,7 @@ def check_room(planned: Sequence[PlannedFile], volumes: VolumeReader) -> None:
                 f"the {item.what} is estimated at {_mib(item.size_bytes)} and "
                 f"{item.directory} is on {volume.filesystem}, which holds no file "
                 f"over {_mib(cap)}. Pass --output-dir naming a folder on a volume "
-                f"without that limit; nothing was archived and nothing was written.",
+                f"without that limit; {promise}.",
                 path=item.directory,
             )
         needed.setdefault(volume.device, []).append(item)
@@ -728,8 +868,8 @@ def check_room(planned: Sequence[PlannedFile], volumes: VolumeReader) -> None:
             raise MasteringRefused(
                 Refusal.DESTINATION_TOO_SMALL,
                 f"{items[0].directory} has {_mib(volume.free_bytes)} free and this "
-                f"run needs about {_mib(total)} there ({listed}). {remedy}; nothing "
-                f"was archived and nothing was written.",
+                f"run needs about {_mib(total)} there ({listed}). {remedy}; "
+                f"{promise}.",
                 path=items[0].directory,
             )
 
@@ -759,8 +899,83 @@ def digest(path: Path, *, chunk: int = 1 << 20) -> str:
     return hasher.hexdigest()
 
 
-def archive_source(source: Path, archive_dir: Path) -> Path:
-    """Copy the source into the archive and prove the copy is identical.
+def _holds(path: Path, want: str) -> bool:
+    """Whether ``path`` is there, readable and holds exactly the content ``want`` names."""
+    try:
+        return digest(path) == want
+    except OSError:
+        return False
+
+
+#: File systems whose clones share the original's blocks, as the mount table names them.
+CLONING_FILESYSTEMS: tuple[str, ...] = ("apfs",)
+
+
+def _clonefile() -> Callable[..., int] | None:
+    """macOS's ``clonefile(2)``, or None on a system that has none."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        call = ctypes.CDLL(None, use_errno=True).clonefile
+    except (OSError, AttributeError):
+        return None
+    call.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32)
+    call.restype = ctypes.c_int
+    return call
+
+
+def clone_file(source: Path, destination: Path) -> None:
+    """Make ``destination`` a clone of ``source``, or raise the system's OSError.
+
+    The call creates the destination and refuses one that exists, so it can
+    never replace a file.
+    """
+    call = _clonefile()
+    if call is None:
+        raise OSError(errno.ENOTSUP, os.strerror(errno.ENOTSUP), str(destination))
+    if call(os.fsencode(source), os.fsencode(destination), 0) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(destination))
+
+
+def can_clone(source: Path, directory: Path, volumes: VolumeReader) -> bool:
+    """Whether a clone of ``source`` in ``directory`` is known to work, read before any write.
+
+    The system must have the call, and both ends must read as one device of a
+    file system that clones. Anything unread is no.
+    """
+    if _clonefile() is None:
+        return False
+    ends = (volumes(source), volumes(directory))
+    return ends[0].device == ends[1].device and all(
+        end.filesystem.lower() in CLONING_FILESYSTEMS for end in ends
+    )
+
+
+def _cloned(source: Path, destination: Path, source_digest: str) -> bool:
+    """Clone and verify; False with nothing left behind when there is no true clone."""
+    try:
+        clone_file(source, destination)
+    except FileExistsError:
+        # Put there since it was looked for, and not this run's to remove.
+        return _holds(destination, source_digest)
+    except OSError:
+        destination.unlink(missing_ok=True)
+        return False
+    if _holds(destination, source_digest):
+        return True
+    destination.unlink(missing_ok=True)
+    return False
+
+
+def archive_source(
+    source: Path, archive_dir: Path, *, before_copy: Callable[[], None] | None = None
+) -> Path:
+    """Clone or copy the source into the archive and prove the result is identical.
+
+    A clone takes no space and no time where the file system makes one (U1254);
+    a refused or wrong one is removed and a copy made, after ``before_copy``,
+    which may refuse the room a copy takes.
 
     An entry already there under the same name is verified, not assumed:
     recorders name files by counter, so two sets called ``REC001.WAV`` is normal.
@@ -769,6 +984,8 @@ def archive_source(source: Path, archive_dir: Path) -> Path:
     destination = archive_dir / source.name
     source_digest = digest(source)
 
+    if not os.path.lexists(destination) and _cloned(source, destination, source_digest):
+        return destination
     if destination.exists():
         if digest(destination) == source_digest:
             return destination
@@ -780,7 +997,15 @@ def archive_source(source: Path, archive_dir: Path) -> Path:
             path=destination,
         )
 
-    shutil.copy2(source, destination)
+    if before_copy is not None:
+        before_copy()
+    try:
+        shutil.copy2(source, destination)
+    except BaseException:
+        # Half a copy under the archive's name would read as another recording.
+        if not _holds(destination, source_digest):
+            destination.unlink(missing_ok=True)
+        raise
     if digest(destination) != source_digest:
         # Verified before proceeding: the rest of the run falls back on this copy.
         destination.unlink(missing_ok=True)
@@ -836,7 +1061,8 @@ def probe_source(source: Path, *, runner: Runner, ffprobe: str) -> SourceProbe:
         label="probe",
         argv=(
             ffprobe, "-v", "error", "-select_streams", "a:0",
-            "-show_entries", "stream=sample_rate,sample_fmt,channels,codec_name:format=duration",
+            "-show_entries", "stream=sample_rate,sample_fmt,channels,codec_name"
+            ":format=duration:format_tags=date",
             "-of", "default=noprint_wrappers=1:nokey=0", str(source),
         ),
     )
@@ -866,6 +1092,8 @@ def probe_source(source: Path, *, runner: Runner, ffprobe: str) -> SourceProbe:
         sample_rate=rate, sample_fmt=values.get("sample_fmt", ""), size_bytes=source.stat().st_size,
         channels=channels, codec=values.get("codec_name", ""),
         duration=_as_float(values.get("duration")),
+        # A FLAC's own key is printed in the case it was written in.
+        date_tag=next((v for k, v in values.items() if k.casefold() == "tag:date"), ""),
     )
 
 
@@ -912,17 +1140,25 @@ def scan_span(
         return PartSpan(path=path, duration=0.0, left_out=True)
     if keep_silence:
         return whole_span(path, duration)
+    runs = _scan(path, duration, "silence-scan", silence_filter(), runner=runner, ffmpeg=ffmpeg)
+    return plan_span(path, duration, runs)
+
+
+def _scan(
+    path: Path, duration: float, label: str, detector: str, *, runner: Runner, ffmpeg: str
+) -> tuple[Silence, ...]:
+    """One decode of a part through ``detector``, and the silent runs it printed."""
     result = _run_or_refuse(
         runner,
         Command(
-            label="silence-scan",
+            label=label,
             argv=(
                 ffmpeg, "-hide_banner", "-nostats", "-i", str(path),
-                "-af", silence_filter(), "-f", "null", "-",
+                "-af", detector, "-f", "null", "-",
             ),
         ),
     )
-    return plan_span(path, duration, parse_silences(result.stderr, duration))
+    return parse_silences(result.stderr, duration)
 
 
 def _all_left_out(spans: Sequence[PartSpan]) -> None:
@@ -955,10 +1191,16 @@ def _planned_files(
     return planned
 
 
-def _archives_owed(paths: Sequence[Path], archive_dir: Callable[[Path], Path]) -> list[tuple[Path, int]]:
-    """The archive copies still to be made: an entry already there is verified, not copied."""
+def _archives_owed(
+    paths: Sequence[Path], archive_dir: Callable[[Path], Path], *, cloned: Iterable[Path] = ()
+) -> list[tuple[Path, int]]:
+    """The archive copies still to be made: an entry already there is verified, not copied.
+
+    ``cloned`` are the parts whose archive is known to be a clone, which takes no space.
+    """
     return [
-        (archive_dir(p), p.stat().st_size) for p in paths if not (archive_dir(p) / p.name).exists()
+        (archive_dir(p), p.stat().st_size) for p in paths
+        if p not in cloned and not (archive_dir(p) / p.name).exists()
     ]
 
 
@@ -1006,20 +1248,41 @@ def _run(
     _all_left_out(spans)
     joined = len(paths) > 1 or spans[0].cut
     scratch = workspace or target.parent
-    owed = _archives_owed(paths, archive_dir) if archive_dir is not None else []
-    check_room(
-        _planned_files(spans, probes[0], target=target, scratch=scratch, joined=joined,
-                       archives=owed),
-        volumes or read_volume,
-    )
+    reader = volumes or read_volume
 
-    archives = tuple(archive_source(p, archive_dir(p)) for p in paths) if archive_dir else ()
+    def room(cloned: Iterable[Path] = (), *, promise: str = NOTHING_DONE) -> None:
+        owed = _archives_owed(paths, archive_dir, cloned=cloned) if archive_dir is not None else []
+        check_room(
+            _planned_files(spans, probes[0], target=target, scratch=scratch, joined=joined,
+                           archives=owed),
+            reader, promise=promise,
+        )
+
+    def copy_instead() -> None:
+        # A clone counted as free was refused after all, so its copy needs room.
+        room(promise="no master was written and the parts are unchanged")
+
+    clones = tuple(
+        p for p in paths if not (archive_dir(p) / p.name).exists()
+        and can_clone(p, archive_dir(p), reader)
+    ) if archive_dir is not None else ()
+    room(clones)
+
+    archives = tuple(
+        archive_source(p, archive_dir(p), before_copy=copy_instead if p in clones else None)
+        for p in paths
+    ) if archive_dir else ()
+    recorded = recorded_on(paths[0], probes[0], spans[0].duration)
+    tail = None if keep_silence else find_tail(
+        spans, lambda span: _scan(span.path, span.duration, "tail-scan",
+                                  silence_filter(TAIL_QUIET_SECONDS), runner=runner, ffmpeg=ffmpeg),
+    )
     kept = sum(span.kept_seconds for span in spans)
     config.mkdir_mounted(target.parent)
     config.mkdir_mounted(scratch)
     if not joined:
         report = _encode(paths[0], target, probes[0], ffmpeg=ffmpeg, settings=settings,
-                         runner=runner, scratch=scratch)
+                         runner=runner, scratch=scratch, recorded=recorded)
     else:
         join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
         try:
@@ -1029,7 +1292,7 @@ def _run(
                 runner=runner, cuts=[(span.inpoint, span.outpoint) for span in kept_parts],
             )
             report = _encode(source, target, probes[0], ffmpeg=ffmpeg, settings=settings,
-                             runner=runner, scratch=join_dir)
+                             runner=runner, scratch=join_dir, recorded=recorded)
         finally:
             shutil.rmtree(join_dir, ignore_errors=True)
     master_seconds = _check_length(target, kept, runner=runner, ffprobe=ffprobe)
@@ -1038,7 +1301,7 @@ def _run(
         parts=tuple(paths) if len(paths) > 1 else (),
         archives=archives if len(paths) > 1 else (),
         spans=() if keep_silence else spans, kept_seconds=kept, master_seconds=master_seconds,
-        source_bytes=sum(probe.size_bytes for probe in probes),
+        source_bytes=sum(probe.size_bytes for probe in probes), recorded=recorded, tail=tail,
     )
 
 
@@ -1065,7 +1328,7 @@ def _same_layout(paths: Sequence[Path], probes: Sequence[SourceProbe]) -> None:
 
 def _encode(
     source: Path, target: Path, probe: SourceProbe, *, ffmpeg: str, settings: Settings,
-    runner: Runner, scratch: Path,
+    runner: Runner, scratch: Path, recorded: Recorded | None,
 ) -> Report:
     """Drift correct, measure, normalize and encode ``source`` into ``target``."""
     intermediate = scratch / f".{source.stem}.cratekit-drift.wav"
@@ -1094,7 +1357,9 @@ def _encode(
                 argv=(
                     ffmpeg, "-hide_banner", "-nostats", "-y",
                     "-i", str(intermediate), "-af", chain,
-                    *encoder, str(target),
+                    # Always stated: a date the recorder got wrong is taken out.
+                    *encoder, "-metadata", f"date={recorded.day if recorded else ''}",
+                    str(target),
                 ),
             ),
         )
@@ -1363,6 +1628,12 @@ def as_payload(report: Report) -> dict:
             "master_seconds": _rounded(report.master_seconds),
         },
         "silence": [_span_payload(span) for span in report.spans],
+        "recorded": {"date": report.recorded.day, "from": report.recorded.source}
+        if report.recorded else None,
+        "tail": {
+            "start": round(report.tail.start, 3), "cut_at": report.tail.cue,
+            "seconds": round(report.tail.end - report.tail.start, 3),
+        } if report.tail else None,
         "notices": notices(report),
     }
     if report.parts:
@@ -1379,11 +1650,13 @@ __all__ = [
     "ARCHIVE_DIRNAME", "DEFAULT_SETTINGS", "DRIFT_WINDOW_RANGE", "JOINED_SUFFIX", "LUFS_RANGE",
     "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SILENCE_DB", "SILENCE_SECONDS", "SOURCE_SUFFIXES",
     "Command", "CommandResult", "Loudness", "MasteringRefused", "PartSpan", "PlannedFile",
-    "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Volume",
-    "apply_filter", "archive_source", "as_payload", "check_room", "concatenate", "digest",
-    "drift_filter", "encoder_args", "estimated_output_bytes", "filesystem_type",
+    "Recorded", "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Tail", "Volume",
+    "apply_filter", "archive_source", "as_payload", "can_clone", "check_room", "clone_file",
+    "concatenate", "digest",
+    "drift_filter", "encoder_args", "estimated_output_bytes", "filesystem_type", "find_tail",
     "flac_block_size", "joined_name", "master", "master_parts", "measure_filter", "notices",
     "output_exists_detail", "output_path", "parse_loudness", "parse_output_loudness",
     "parse_silences", "plan_span", "planned_output", "probe_source", "read_volume",
+    "recorded_on", "tagged_day",
     "scan_span", "silence_filter", "subprocess_runner",
 ]
