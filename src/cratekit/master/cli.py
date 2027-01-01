@@ -88,7 +88,9 @@ def build(parser, entry) -> None:
     parser.add_argument(
         "--lufs", type=float, default=None, metavar="N",
         help=f"the integrated loudness target, between {low:g} and {high:g}; "
-        f"{mastering.DEFAULT_SETTINGS.target_lufs:g} by default",
+        f"{mastering.DEFAULT_SETTINGS.target_lufs:g} by default. A target one constant "
+        "gain cannot reach under the peak ceiling is lowered to the loudest it can, "
+        "and the finished job says so; a set is never compressed to get louder",
     )
     parser.add_argument(
         "--keep-silence", action="store_true",
@@ -462,8 +464,8 @@ def _summary(report: dict[str, Any]) -> dict[str, Any]:
     """The part of a report the finished job's data carries."""
     return {
         key: report.get(key)
-        for key in ("output", "length", "silence", "notices", "before", "after", "recorded",
-                    "tail")
+        for key in ("output", "length", "silence", "notices", "before", "after", "target",
+                    "recorded", "tail")
     }
 
 

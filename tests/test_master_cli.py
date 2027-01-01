@@ -24,8 +24,9 @@ from tests._containers import require_ffmpeg
 
 #: One loudnorm report answering the measure passes and the encode's own report.
 LOUDNORM = json.dumps({
-    "input_i": "-20.0", "input_lra": "5.0", "input_tp": "-3.0", "input_thresh": "-30.0",
+    "input_i": "-20.0", "input_lra": "5.0", "input_tp": "-15.0", "input_thresh": "-30.0",
     "target_offset": "0.5", "output_i": "-14.0", "output_lra": "5.0", "output_tp": "-1.0",
+    "normalization_type": "linear",
 })
 
 
@@ -129,7 +130,8 @@ def _listed_seconds(listing: str, length) -> float:
 
 def _encoder(
     *, encode_returncode: int = 0, encode_writes: bool = True, silences=None, lengths=None,
-    master_seconds=None, loudnorm: str = LOUDNORM, unmeasured=(), codec: str = "",
+    master_seconds=None, loudnorm: str = LOUDNORM, levelled: str = LOUDNORM, unmeasured=(),
+    codec: str = "",
 ):
     """A stand-in ffmpeg and ffprobe that answers each stage on its own terms.
 
@@ -140,6 +142,8 @@ def _encoder(
     ``silences`` is silencedetect's stderr per part name; a part named in
     ``unmeasured`` probes with no length, as a FLAC written to a pipe does, and
     gives it only when decoded. ``codec`` is every part's codec name.
+    ``levelled`` is the report of the measure after the drift stage, which has
+    room for every target unless it says otherwise.
     """
     known: dict[str, float] = dict(lengths or {})
 
@@ -170,7 +174,10 @@ def _encoder(
                 returncode=0, stderr=(silences or {}).get(Path(source).name, "")
             )
         if "-f" in argv and "null" in argv:
-            return mastering.CommandResult(returncode=0, stderr=loudnorm)
+            after_drift = source.endswith(".cratekit-drift.wav")
+            return mastering.CommandResult(
+                returncode=0, stderr=levelled if after_drift else loudnorm
+            )
         if "concat" in argv:
             known[Path(argv[-1]).name] = _listed_seconds(Path(source).read_text(), length)
             Path(argv[-1]).write_bytes(b"joined")

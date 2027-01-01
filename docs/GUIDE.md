@@ -6403,6 +6403,7 @@ master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
 the master's length against what was kept, and the notices worth hearing: a
+target lowered for want of room, described below; a
 16 or 24 bit source that peaked above 0 dBTP clipped when recorded and
 mastering cannot undo it; a float source (32 or 64 bit) that did keeps those
 peaks instead of cutting them off (a mixer that clipped before the recorder
@@ -6410,6 +6411,17 @@ is not something it can tell); and a
 loudness range that fell by more than 2 LU suggests a longer drift window, a
 setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
+
+A master is the levelled recording moved by one constant gain, never
+compressed to get louder. The gain keeps the true peak under -1 dBTP, so a set
+whose peaks are already near full scale has little room, and a target it
+cannot reach, the default or your own `--lufs`, is lowered to the loudest
+level one gain does reach. The finished job then says so as the warning
+`loudness-lowered`, with the level asked for, the level used and the peak that
+held it, and `progress.master` carries both levels and the gain as `target`
+(`asked_lufs`, `used_lufs`, `gain_db`). An encode that reports anything but
+one constant gain is refused `encoder-failed` and its master removed; the
+recording is unchanged.
 
 Two more warnings come with it. The master carries the day it was recorded as
 its date tag, and the warning says which day and how it is known: the first

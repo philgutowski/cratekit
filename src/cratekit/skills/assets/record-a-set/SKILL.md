@@ -45,6 +45,13 @@ is cut at the join, and a part that is silent throughout is left out; say
 `--keep-silence` to keep every byte. The finished job names the master,
 `<first part>_set_mastered.flac` for several parts, and what it cut.
 
+It first evens out slow drift in the level across the night, then takes the
+whole to -14 LUFS, or to `--lufs`, with one constant gain, never compressing it
+to get louder. When the peaks leave no room for that level it uses the
+loudest one that fits and says so (`loudness-lowered`): read that warning back
+with both levels. It is not a failure, and running it again louder changes
+nothing.
+
 Read the finished job's warnings to the person:
 
 - **the day it was recorded**, which the split takes its year from. If it is

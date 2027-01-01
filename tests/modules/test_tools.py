@@ -898,7 +898,8 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
     source = _synth_wav(tmp_path)
     seen = {}
     report = '{"input_i" : "-20.0", "input_tp" : "-3.0", "input_lra" : "5.0", ' \
-             '"input_thresh" : "-30.0", "target_offset" : "0.5"}'
+             '"input_thresh" : "-30.0", "target_offset" : "0.5", ' \
+             '"normalization_type" : "linear"}'
 
     def runner(command):
         seen[command.label] = command.argv
@@ -1081,7 +1082,7 @@ def test_an_unreadable_encoder_version_reads_as_unknown(tmp_path):
 def test_the_apply_stage_refuses_without_a_complete_measurement():
     """An incomplete measurement drops the filter out of linear mode silently."""
     with pytest.raises(mastering.MasteringRefused) as excinfo:
-        mastering.apply_filter(mastering.DEFAULT_SETTINGS, mastering.Loudness())
+        mastering.apply_filter(mastering.DEFAULT_SETTINGS, mastering.Loudness(), -14.0)
     assert excinfo.value.refusal is mastering.Refusal.ENCODER_FAILED
     assert "linear" in excinfo.value.detail
 

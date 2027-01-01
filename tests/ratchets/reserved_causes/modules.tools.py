@@ -78,6 +78,7 @@ KEBAB_LITERALS = {
         'float-peaks-kept',  # 2027-01-01, U1252.
         'length-check',
         'length-read',  # 2026-12-14, U1122.
+        'loudness-lowered',  # 2027-01-01, U1251.
         'loudness-range-dropped',
         'normalize-and-encode',
         'output-exists',
