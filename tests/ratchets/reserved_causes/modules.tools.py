@@ -74,6 +74,7 @@ KEBAB_LITERALS = {
         'drift-correction',
         'encoder-failed',
         'encoder-missing',
+        'float-peaks-kept',  # 2027-01-01, U1252.
         'length-check',
         'length-read',  # 2026-12-14, U1122.
         'loudness-range-dropped',

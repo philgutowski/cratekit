@@ -8,7 +8,9 @@ one test at the end masters a real recording ending in dead air.
 
 from __future__ import annotations
 
+import math
 import subprocess
+from array import array
 from pathlib import Path
 
 import pytest
@@ -453,6 +455,86 @@ def test_a_peak_just_over_full_scale_is_clipped(tmp_path):
     assert [notice["code"] for notice in mastering.notices(report)] == ["source-clipped"]
 
 
+FLOAT_CODECS = ("pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be")
+
+
+@pytest.mark.parametrize("names", [("REC001.wav",), ("REC001.wav", "REC002.wav")])
+@pytest.mark.parametrize("codec", FLOAT_CODECS)
+def test_a_float_source_over_full_scale_is_told_its_peaks_were_kept(tmp_path, codec, names):
+    """U1252: float stores the peak as it was, joined or alone, so it never says clipped."""
+    parts = _parts(tmp_path, *names)
+    report = _run(parts, _Seen(codec=codec, loudnorm=_loudnorm("7.46", "9.0", "9.0")))
+
+    (notice,) = mastering.notices(report)
+    assert notice == {
+        "code": "float-peaks-kept",
+        "message": (
+            "the recording peaks at +7.46 dBTP, above full scale: it is a float recording, "
+            "which keeps peaks that high whole, so nothing was lost, and the master peaks "
+            "at -1.00 dBTP, within its -1 dBTP ceiling"
+        ),
+    }
+    assert mastering.as_payload(report)["notices"] == [notice]
+
+
+def test_a_float_master_claims_its_ceiling_only_when_the_encode_met_it(tmp_path):
+    (source,) = _parts(tmp_path, "REC001.wav")
+    over = _loudnorm("2.0", "9.0", "9.0").replace('"-1.0"', '"-0.4"')
+    (notice,) = mastering.notices(_run([source], _Seen(codec="pcm_f32le", loudnorm=over)))
+    assert notice["message"].endswith("so nothing was lost, and the master peaks at -0.40 dBTP")
+    unread = over.replace('"-0.4"', '"-inf"')
+    (notice,) = mastering.notices(
+        _run([source], _Seen(codec="pcm_f32le", loudnorm=unread), overwrite=True)
+    )
+    assert notice["message"].endswith("so nothing was lost")
+
+
+@pytest.mark.parametrize("peak", ["0.0", "-0.5"])
+def test_a_float_source_at_or_under_full_scale_prints_nothing(tmp_path, peak):
+    (source,) = _parts(tmp_path, "REC001.wav")
+    runner = _Seen(codec="pcm_f32le", loudnorm=_loudnorm(peak, "9.0", "9.0"))
+    assert mastering.notices(_run([source], runner)) == []
+
+
+@pytest.mark.parametrize("names", [("REC001.wav",), ("REC001.wav", "REC002.wav")])
+@pytest.mark.parametrize("codec", ["pcm_s16le", "pcm_s24le", "flac", ""])
+def test_a_fixed_point_source_over_full_scale_keeps_its_notice(tmp_path, codec, names):
+    parts = _parts(tmp_path, *names)
+    runner = _Seen(codec=codec, loudnorm=_loudnorm("2.0", "9.0", "9.0"))
+    assert mastering.notices(_run(parts, runner)) == [{
+        "code": "source-clipped",
+        "message": (
+            "the recording peaks at +2.00 dBTP, above full scale: it clipped when it was "
+            "recorded, and mastering cannot undo that"
+        ),
+    }]
+
+
+@pytest.mark.parametrize(
+    ("codec", "written", "width"), [("pcm_f32le", "pcm_f32le", 4), ("pcm_s24le", "pcm_s24le", 3)]
+)
+def test_a_float_sources_drift_intermediate_is_float_and_is_given_room(
+    tmp_path, codec, written, width
+):
+    """60 s of 44.1k stereo: 5,292,000 samples, at the intermediate's own width."""
+    (source,) = _parts(tmp_path, "REC001.wav")
+    runner = _Seen(codec=codec)
+    _run([source], runner)
+    (drift,) = [c for c in runner.commands if c.label == "drift-correction"]
+    assert drift.argv[drift.argv.index("-c:a") + 1] == written
+    assert drift.argv[drift.argv.index("-rf64") + 1] == "auto"
+
+    probe = mastering.SourceProbe(
+        sample_rate=44100, sample_fmt="flt", size_bytes=1, channels=2, codec=codec
+    )
+    planned = mastering._planned_files(
+        [mastering.whole_span(source, 60.0)], probe, target=tmp_path / "m.flac",
+        scratch=tmp_path, joined=False, archives=[],
+    )
+    sizes = {item.what: item.size_bytes for item in planned}
+    assert sizes["drift intermediate"] == 5_292_000 * width
+
+
 # ── The shell ──
 
 
@@ -555,3 +637,80 @@ def test_a_real_recording_ending_in_dead_air_is_mastered_without_it(tmp_path):
     assert span.outpoint == pytest.approx(2.0, abs=0.05) and span.inpoint is None
     assert report.master_seconds == pytest.approx(2.0, abs=0.1)
     assert report.kept_seconds == pytest.approx(span.outpoint)
+
+
+def _floats(path: Path) -> array:
+    """Every sample of a mono file, 1.0 being full scale."""
+    done = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-"], capture_output=True
+    )
+    assert done.returncode == 0, done.stderr[-400:]
+    return array("f", done.stdout)
+
+
+def _flat_tops(samples: array) -> int:
+    """Samples ending a run of three equal ones within 2 percent of the peak."""
+    near = 0.98 * max(map(abs, samples))
+    return sum(
+        1 for a, b, c in zip(samples, samples[1:], samples[2:], strict=False)
+        if a == b == c and abs(a) > near
+    )
+
+
+def _float_tone(path: Path, level: str, seconds: int) -> Path:
+    """``seconds`` of 220 Hz in 32 bit float, whole cycles, so two join unbroken."""
+    done = subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+         f"aevalsrc='({level})*sin(2*PI*220*t)':s=44100:d={seconds}", "-c:a", "pcm_f32le", str(path)],
+        capture_output=True, text=True,
+    )
+    assert done.returncode == 0, done.stderr[-400:]
+    return path
+
+
+@pytest.mark.parametrize("names", [("REC001.wav",), ("REC001.wav", "REC002.wav")])
+@pytest.mark.parametrize(
+    ("opening", "rest", "seconds"),
+    [("1.9953", "1.9953", 4), ("if(lt(t,0.1),1.9953,0.7)", "0.7", 20)],
+)
+def test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole(
+    tmp_path, names, opening, rest, seconds
+):
+    """U1252, the real encode: a tone at +6 dBFS throughout, and a thump as the recorder starts.
+
+    The thump is the drift filter's worst case: its gain starts at 1, so the
+    first half second leaves it above full scale, once the recording is long
+    enough to fill the filter's window (16 s, measured).
+    """
+    require_ffmpeg()
+    parts = [
+        _float_tone(tmp_path / name, level, length)
+        for name, level, length in zip(names, (opening, rest), (seconds, 4), strict=False)
+    ]
+    stages: dict[str, array] = {}
+
+    def runner(command: mastering.Command) -> mastering.CommandResult:
+        result = mastering.subprocess_runner(command)
+        if command.label in ("join", "drift-correction"):
+            stages[command.label] = _floats(Path(command.argv[-1]))
+            # The chunk ffmpeg reserves so the file can pass 4 GiB as RF64.
+            assert Path(command.argv[-1]).read_bytes()[12:16] == b"JUNK"
+        return result
+
+    report = mastering.master_parts(parts, output_dir=tmp_path / "out", runner=runner)
+
+    whole = array("f")
+    for part in parts:
+        whole.extend(_floats(part))
+    assert max(whole) == pytest.approx(1.9953, abs=0.001) and _flat_tops(whole) == 0
+    if len(parts) > 1:
+        assert stages["join"] == whole
+    assert _flat_tops(stages["drift-correction"]) == 0
+    assert report.bit_depth == "24-bit"
+    mastered = _floats(report.output)
+    assert len(mastered) == len(whole) and _flat_tops(mastered) == 0
+    (notice,) = [n for n in mastering.notices(report) if "peaks" in n["message"]]
+    assert notice["code"] == "float-peaks-kept" and "+6.00 dBTP" in notice["message"]
+    if opening == rest:
+        gain = math.sumprod(whole, mastered) / math.sumprod(whole, whole)
+        assert max(abs(m - gain * s) for m, s in zip(mastered, whole, strict=True)) < 0.005
