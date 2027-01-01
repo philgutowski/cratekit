@@ -27,7 +27,10 @@ STALL_SECONDS = 120
 #: The report the ``seam`` mode's encoder answers every measure pass with, as
 #: ``tests/_loudness.py`` shapes one, which a script run by its path cannot import.
 FRAMES = "lavfi.r128.I=-20.000\nlavfi.r128.LRA=5.000\n"
-SUMMARY = "Peak level dB: -15.000000\n    I: -20.0 LUFS\n    LRA: 5.0 LU\n"
+SUMMARY = (
+    "    I: -20.0 LUFS\n    LRA: 5.0 LU\nPeak level dB: -15.000000\n"
+    "Number of NaNs: 0.000000\nNumber of Infs: 0.000000\n"
+)
 
 
 def _append(ledger: Path, line: str) -> None:
