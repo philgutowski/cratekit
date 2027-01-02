@@ -647,6 +647,46 @@ def _float_tone(path: Path, level: str, seconds: int) -> Path:
     return path
 
 
+def _keeps_rf64_room(wav: bytes) -> bool:
+    """Whether ``wav`` holds the room ffmpeg reserves to become an RF64 file past 4 GiB.
+
+    The room is a ``JUNK`` chunk the size of the ``ds64`` that takes its place.
+    Up to ffmpeg 8.1 it comes before ``fmt ``, from 9.0 straight after it, so
+    every chunk before the audio is read rather than one fixed place.
+    """
+    at = 12
+    while (name := wav[at : at + 4]) not in (b"data", b""):
+        size = int.from_bytes(wav[at + 4 : at + 8], "little")
+        if name == b"JUNK" and size >= 28:
+            return True
+        at += 8 + size + size % 2
+    return False
+
+
+_FMT = ("fmt ", 16)
+_ROOM = ("JUNK", 28)
+_DATA = ("data", 8)
+
+
+@pytest.mark.parametrize(
+    ("chunks", "kept"),
+    [
+        pytest.param([_ROOM, _FMT, _DATA], True, id="ffmpeg-8.1-and-before"),
+        pytest.param([_FMT, _ROOM, _DATA], True, id="ffmpeg-9.0-and-after"),
+        pytest.param([("LIST", 5), _FMT, _ROOM, _DATA], True, id="past-an-odd-sized-chunk"),
+        pytest.param([_FMT, _DATA], False, id="no-room"),
+        pytest.param([_FMT, ("JUNK", 26), _DATA], False, id="too-small"),
+        pytest.param([_FMT, _DATA, _ROOM], False, id="only-after-the-audio"),
+    ],
+)
+def test_the_room_for_rf64_is_read_wherever_ffmpeg_reserves_it(chunks, kept):
+    body = b"".join(
+        name.encode() + size.to_bytes(4, "little") + bytes(size + size % 2) for name, size in chunks
+    )
+    wav = b"RIFF" + (4 + len(body)).to_bytes(4, "little") + b"WAVE" + body
+    assert _keeps_rf64_room(wav) is kept
+
+
 @pytest.mark.parametrize("names", [("REC001.wav",), ("REC001.wav", "REC002.wav")])
 @pytest.mark.parametrize(
     ("opening", "rest", "seconds"),
@@ -672,8 +712,7 @@ def test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole(
         result = mastering.subprocess_runner(command)
         if command.label in ("join", "drift-correction"):
             stages[command.label] = _floats(Path(command.argv[-1]))
-            # The chunk ffmpeg reserves so the file can pass 4 GiB as RF64.
-            assert Path(command.argv[-1]).read_bytes()[12:16] == b"JUNK"
+            assert _keeps_rf64_room(Path(command.argv[-1]).read_bytes())
         return result
 
     report = mastering.master_parts(parts, output_dir=tmp_path / "out", runner=runner)
