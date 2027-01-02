@@ -1,0 +1,24 @@
+name = "u1255"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_join_without_room"
+description = "concatenate: join a split recording into a plain WAV, with no room to become RF64, so a set over 4 GiB is joined under a header that wraps"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
+old = '''    container = ("-rf64", "auto") if destination.suffix.lower() == ".wav" else ()
+'''
+new = '''    container = ()
+'''
+
+[[rows]]
+id = "M2_drift_without_room"
+description = "the drift stage: write the intermediate as a plain WAV, with no room to become RF64, so a set over 4 GiB is mastered from a truncated file"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py::test_a_float_recordings_peaks_over_full_scale_reach_the_master_whole"]
+old = '''                    "-c:a", drift_codec, "-rf64", "auto", str(intermediate),
+'''
+new = '''                    "-c:a", drift_codec, str(intermediate),
+'''
