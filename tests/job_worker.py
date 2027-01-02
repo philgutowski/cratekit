@@ -24,12 +24,12 @@ from cratekit.core import jobs
 #: enough that a bug in the parent fails the suite instead of hanging it.
 STALL_SECONDS = 120
 
-#: The loudnorm report the ``seam`` mode's encoder answers every measure pass
-#: with, as ``tests/test_master_cli.py`` does.
-LOUDNORM = (
-    '{"input_i": "-20.0", "input_lra": "5.0", "input_tp": "-15.0", '
-    '"input_thresh": "-30.0", "target_offset": "0.5", "output_i": "-14.0", '
-    '"output_lra": "5.0", "output_tp": "-1.0", "normalization_type": "linear"}'
+#: The report the ``seam`` mode's encoder answers every measure pass with, as
+#: ``tests/_loudness.py`` shapes one, which a script run by its path cannot import.
+FRAMES = "lavfi.r128.I=-20.000\nlavfi.r128.LRA=5.000\n"
+SUMMARY = (
+    "    I: -20.0 LUFS\n    LRA: 5.0 LU\nPeak level dB: -15.000000\n"
+    "Number of NaNs: 0.000000\nNumber of Infs: 0.000000\n"
 )
 
 
@@ -70,7 +70,7 @@ def seam_encoder(ledger: Path, *, stall: str = "", marker_dir: Path | None = Non
                 returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\nduration=60.0\n"
             )
         if "-f" in argv and "null" in argv:
-            return mastering.CommandResult(returncode=0, stderr=LOUDNORM)
+            return mastering.CommandResult(returncode=0, stdout=FRAMES, stderr=SUMMARY)
         target = Path(argv[-1])
         if "pcm_s24le" in argv:
             target.write_bytes(b"intermediate")
@@ -84,7 +84,7 @@ def seam_encoder(ledger: Path, *, stall: str = "", marker_dir: Path | None = Non
             (marker_dir / f"stalled-{stall}").write_text("here")
             time.sleep(STALL_SECONDS)
         target.write_bytes(b"x" * 64)
-        return mastering.CommandResult(returncode=0, stderr=LOUDNORM)
+        return mastering.CommandResult(returncode=0)
 
     return run
 

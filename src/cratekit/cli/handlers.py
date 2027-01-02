@@ -10,12 +10,13 @@ core module may not import the registry or name verbs, and verbs reach
 from __future__ import annotations
 
 import importlib
-from contextlib import AbstractContextManager, nullcontext
+import sqlite3
+from contextlib import AbstractContextManager, nullcontext, suppress
 from pathlib import Path
 from typing import Callable, Mapping
 
 from cratekit.core import config, jobs
-from cratekit.core.cause import refuse
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
 
 #: A handler receives the job, the one item, and the configuration the job was
@@ -36,6 +37,11 @@ BATCH_ATTRIBUTE = "batched"
 #: the drive so it closes on every way out (U274). A held credential needs this
 #: rather than a module cache because it must be erased when the drive ends.
 PER_DRIVE_ATTRIBUTE = "per_drive"
+
+#: The attribute of a worker whose one item runs for a long time in named stages
+#: (U1253). True on a worker that takes ``tell``, which puts the stage it has
+#: reached on the running job, where ``crate job show`` reads it.
+STAGE_ATTRIBUTE = "tells_stage"
 
 #: ``handler_key`` to ``"dotted.module:function"``. Strings, never functions.
 HANDLERS: Mapping[str, str] = {
@@ -213,8 +219,16 @@ def run_job(store: jobs.JobStore, job: jobs.Job, *, root: Path | None = None) ->
     handler = resolve(job.handler_key)
     frozen = jobs.frozen_config(job)
 
+    def tell(stage: str) -> None:
+        # Never the work's business: a queue that cannot be written costs the
+        # stage its name and the item nothing.
+        with suppress(CratekitError, sqlite3.Error):
+            jobs.enter_stage(store, job.job_id, str(stage))
+
+    told = {"tell": tell} if getattr(handler, STAGE_ATTRIBUTE, False) is True else {}
+
     def handle(driven: jobs.Job, item: jobs.Item) -> "jobs.Produced | None":
-        return handler(driven, item, frozen)
+        return handler(driven, item, frozen, **told)
 
     # Several items a call where the worker says so, on the same frozen config (U270).
     batching: jobs.Batching | None = None
@@ -254,6 +268,7 @@ __all__ = [
     "HANDLERS",
     "HANDLERS_NOT_YET_BOUND",
     "PER_DRIVE_ATTRIBUTE",
+    "STAGE_ATTRIBUTE",
     "ItemHandler",
     "batching_of",
     "drift_warnings",

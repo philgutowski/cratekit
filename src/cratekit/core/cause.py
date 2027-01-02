@@ -1154,7 +1154,7 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # Ok would be the answer for ever, as every sweep meets the collision.
         "rename-incomplete": ExitCode.PRECONDITION,
         # ── U105's refusal ──
-        # ``crate master --lufs`` outside loudnorm's range or not finite; refused
+        # ``crate master --lufs`` outside the accepted range or not finite; refused
         # at queue time.
         "target-lufs-out-of-range": ExitCode.PRECONDITION,
         # ── R-229's refusal ──

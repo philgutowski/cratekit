@@ -21,13 +21,11 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.master import cli as master_cli
 from cratekit.modules.tools import mastering
 from tests._containers import require_ffmpeg
+from tests._loudness import measured
 
-#: One loudnorm report answering the measure passes and the encode's own report.
-LOUDNORM = json.dumps({
-    "input_i": "-20.0", "input_lra": "5.0", "input_tp": "-15.0", "input_thresh": "-30.0",
-    "target_offset": "0.5", "output_i": "-14.0", "output_lra": "5.0", "output_tp": "-1.0",
-    "normalization_type": "linear",
-})
+#: What the meter says of a recording with room for every target, and of its master.
+RECORDED = measured(-20.0, 5.0, -15.0)
+WRITTEN = measured(-14.0, 5.0, -9.0)
 
 
 @pytest.fixture
@@ -130,7 +128,7 @@ def _listed_seconds(listing: str, length) -> float:
 
 def _encoder(
     *, encode_returncode: int = 0, encode_writes: bool = True, silences=None, lengths=None,
-    master_seconds=None, loudnorm: str = LOUDNORM, levelled: str = LOUDNORM, unmeasured=(),
+    master_seconds=None, recorded=RECORDED, levelled=RECORDED, written=WRITTEN, unmeasured=(),
     codec: str = "",
 ):
     """A stand-in ffmpeg and ffprobe that answers each stage on its own terms.
@@ -142,8 +140,9 @@ def _encoder(
     ``silences`` is silencedetect's stderr per part name; a part named in
     ``unmeasured`` probes with no length, as a FLAC written to a pipe does, and
     gives it only when decoded. ``codec`` is every part's codec name.
-    ``levelled`` is the report of the measure after the drift stage, which has
-    room for every target unless it says otherwise.
+    ``recorded``, ``levelled`` and ``written`` are what the meter says of the
+    recording, of it after the drift stage, which has room for every target
+    unless it says otherwise, and of the master.
     """
     known: dict[str, float] = dict(lengths or {})
 
@@ -174,10 +173,9 @@ def _encoder(
                 returncode=0, stderr=(silences or {}).get(Path(source).name, "")
             )
         if "-f" in argv and "null" in argv:
-            after_drift = source.endswith(".cratekit-drift.wav")
-            return mastering.CommandResult(
-                returncode=0, stderr=levelled if after_drift else loudnorm
-            )
+            if source.endswith(mastering.OUTPUT_SUFFIX):
+                return written
+            return levelled if source.endswith(".cratekit-drift.wav") else recorded
         if "concat" in argv:
             known[Path(argv[-1]).name] = _listed_seconds(Path(source).read_text(), length)
             Path(argv[-1]).write_bytes(b"joined")
@@ -188,7 +186,7 @@ def _encoder(
             return mastering.CommandResult(returncode=0)
         if encode_writes:
             Path(argv[-1]).write_bytes(b"x" * 64)
-        return mastering.CommandResult(returncode=encode_returncode, stderr=loudnorm)
+        return mastering.CommandResult(returncode=encode_returncode)
     return run
 
 
@@ -879,6 +877,14 @@ def test_the_engine_refuses_an_out_of_range_target_and_takes_the_bounds_inclusiv
         assert mastering.Settings(target_lufs=value).target_lufs == value
 
 
+def _gains(seen) -> list[str]:
+    """The gain each encode was handed, as its chain's first filter."""
+    return [
+        c.argv[c.argv.index("-af") + 1].split(",")[0]
+        for c in seen if c.label == "normalize-and-encode"
+    ]
+
+
 @pytest.mark.parametrize("value", ["-4", "-71", "nan"])
 def test_an_out_of_range_target_refuses_and_queues_nothing(configured, value):
     """The brief's fourth scenario, through the verb."""
@@ -890,15 +896,13 @@ def test_an_out_of_range_target_refuses_and_queues_nothing(configured, value):
         assert len(jobs.list_jobs(store)) == 0
 
 
-def test_the_target_reaches_every_loudnorm_filter(tmp_path):
+def test_the_target_reaches_the_one_gain(tmp_path):
     """A frozen target that the engine never sees is a flag that does nothing."""
     source = _recording(tmp_path)
     run, seen = _recorder()
     payload = master_cli.frozen_payload([str(source)], None, False, lufs=-9.0)
     master_cli.run_master(payload, runner=run)
-    filters = [c.argv[c.argv.index("-af") + 1] for c in seen if "loudnorm" in " ".join(c.argv)]
-    assert len(filters) == 3, filters
-    assert all("I=-9.0:" in f for f in filters), filters
+    assert _gains(seen) == ["volume=11.000000000dB:precision=double"]
 
 
 def test_a_split_recording_and_its_target_survive_the_resume_argv(configured):
@@ -958,8 +962,7 @@ def test_a_queued_split_recording_lands_as_one_master_through_the_resume(configu
     assert not (root / "REC001_mastered.flac").exists()
     assert (root / mastering.ARCHIVE_DIRNAME / "REC002.wav").is_file()
     assert any("concat" in c.argv for c in seen)
-    loudnorm = [c for c in seen if "loudnorm" in " ".join(c.argv)]
-    assert all("I=-12.0:" in c.argv[c.argv.index("-af") + 1] for c in loudnorm)
+    assert _gains(seen) == ["volume=8.000000000dB:precision=double"]
 
 
 def test_an_existing_joined_master_is_refused_on_the_real_destination(configured, monkeypatch):

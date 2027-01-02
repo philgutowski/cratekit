@@ -27,6 +27,9 @@ the filter output to fit; 6.1's FLAC encoder opened with `-frame_size 88184`
 prints exactly the Mac's two lines. That 9.0.2 opens the encoder with the
 first frame's size is argued from the matching numbers, not read on 9.
 
+**Since U1253** the chain holds no loudnorm: the master is one `volume` in
+double precision. The block size stays stated, so no build picks it.
+
 **The fix.** State the block size twice: `asetnsamples=n=<block>:p=0` ends the
 chain, and `-frame_size <block>` opens the encoder, the block being the one
 level 8 picks for itself (`flac_block_size`), so a master is byte identical

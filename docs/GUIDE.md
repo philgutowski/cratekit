@@ -6403,7 +6403,8 @@ master's length back and refuses a master shorter than what was kept,
 removing it. The drive that finishes the job (`--job`) says, as warnings,
 every part left out, every cut, every run of dead air kept inside a part,
 the master's length against what was kept, and the notices worth hearing: a
-target lowered for want of room, described below; a
+target lowered for want of room and a master over its ceiling, both described
+below; a
 16 or 24 bit source that peaked above 0 dBTP clipped when recorded and
 mastering cannot undo it; a float source (32 or 64 bit) that did keeps those
 peaks instead of cutting them off (a mixer that clipped before the recorder
@@ -6419,9 +6420,16 @@ cannot reach, the default or your own `--lufs`, is lowered to the loudest
 level one gain does reach. The finished job then says so as the warning
 `loudness-lowered`, with the level asked for, the level used and the peak that
 held it, and `progress.master` carries both levels and the gain as `target`
-(`asked_lufs`, `used_lufs`, `gain_db`). An encode that reports anything but
-one constant gain is refused `encoder-failed` and its master removed; the
-recording is unchanged.
+(`asked_lufs`, `used_lufs`, `gain_db`). The `after` figures, loudness, range
+and true peak, are measured from the master as written. One that measures over
+the ceiling is kept and said, as the warning `master-over-ceiling`; one that
+cannot be measured is refused `encoder-failed` and removed, and the recording
+is unchanged. A float recording holding a sample that is not a number is
+refused the same way, since its loudness cannot be measured past it.
+
+While a job runs, `crate job show JOB_ID` from another terminal says what it is
+doing as `stage` (`measuring the recording`, `encoding the master`) and when
+that began as `updated`. The three measurements take most of the time.
 
 Two more warnings come with it. The master carries the day it was recorded as
 its date tag, and the warning says which day and how it is known: the first

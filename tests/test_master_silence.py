@@ -19,6 +19,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.master import cli as master_cli
 from cratekit.modules.tools import mastering
 from tests._containers import require_ffmpeg
+from tests._loudness import measured
 from tests.test_master_cli import PART_SECONDS, _drive, _encoder, _entry, _queued
 from tests.test_master_cli import configured as configured  # noqa: PLC0414
 from tests.test_master_cli import library as library  # noqa: PLC0414
@@ -422,18 +423,9 @@ def test_a_master_whose_length_cannot_be_read_refuses(tmp_path):
 # ── What a person should hear ──
 
 
-def _loudnorm(input_tp: str, input_lra: str, output_lra: str) -> str:
-    import json
-    return json.dumps({
-        "input_i": "-20.0", "input_lra": input_lra, "input_tp": input_tp,
-        "input_thresh": "-30.0", "target_offset": "0.5", "output_i": "-14.0",
-        "output_lra": output_lra, "output_tp": "-1.0", "normalization_type": "linear",
-    })
-
-
 def test_a_clipped_source_and_a_loudness_range_drop_each_print_their_line(tmp_path):
     (source,) = _parts(tmp_path, "REC001.wav")
-    report = _run([source], _Seen(loudnorm=_loudnorm("2.0", "9.0", "6.5")))
+    report = _run([source], _Seen(recorded=measured(-20.0, 9.0, 2.0), written=measured(-14.0, 6.5, -9.0)))
 
     found = {notice["code"]: notice["message"] for notice in mastering.notices(report)}
     assert "+2.00 dBTP" in found["source-clipped"] and "cannot undo" in found["source-clipped"]
@@ -442,16 +434,16 @@ def test_a_clipped_source_and_a_loudness_range_drop_each_print_their_line(tmp_pa
     assert mastering.as_payload(report)["notices"] == mastering.notices(report)
 
 
-@pytest.mark.parametrize("peak", ["0.0", "-0.5"])
+@pytest.mark.parametrize("peak", [0.0, -0.5, 0.0002])  # a full scale tone, oversampled
 def test_full_scale_and_a_two_lu_drop_print_nothing(tmp_path, peak):
     (source,) = _parts(tmp_path, "REC001.wav")
-    report = _run([source], _Seen(loudnorm=_loudnorm(peak, "9.0", "7.0")))
+    report = _run([source], _Seen(recorded=measured(-20.0, 9.0, peak), written=measured(-14.0, 7.0, -9.0)))
     assert mastering.notices(report) == []
 
 
 def test_a_peak_just_over_full_scale_is_clipped(tmp_path):
     (source,) = _parts(tmp_path, "REC001.wav")
-    report = _run([source], _Seen(loudnorm=_loudnorm("0.1", "9.0", "9.0")))
+    report = _run([source], _Seen(recorded=measured(-20.0, 5.0, 0.1)))
     assert [notice["code"] for notice in mastering.notices(report)] == ["source-clipped"]
 
 
@@ -463,7 +455,7 @@ FLOAT_CODECS = ("pcm_f32le", "pcm_f32be", "pcm_f64le", "pcm_f64be")
 def test_a_float_source_over_full_scale_is_told_its_peaks_were_kept(tmp_path, codec, names):
     """U1252: float stores the peak as it was, joined or alone, so it never says clipped."""
     parts = _parts(tmp_path, *names)
-    report = _run(parts, _Seen(codec=codec, loudnorm=_loudnorm("7.46", "9.0", "9.0")))
+    report = _run(parts, _Seen(codec=codec, recorded=measured(-20.0, 5.0, 7.46)))
 
     (notice,) = mastering.notices(report)
     assert notice == {
@@ -476,10 +468,10 @@ def test_a_float_source_over_full_scale_is_told_its_peaks_were_kept(tmp_path, co
     assert mastering.as_payload(report)["notices"] == [notice]
 
 
-@pytest.mark.parametrize("peak", ["0.0", "-0.5"])
+@pytest.mark.parametrize("peak", [0.0, -0.5])
 def test_a_float_source_at_or_under_full_scale_prints_nothing(tmp_path, peak):
     (source,) = _parts(tmp_path, "REC001.wav")
-    runner = _Seen(codec="pcm_f32le", loudnorm=_loudnorm(peak, "9.0", "9.0"))
+    runner = _Seen(codec="pcm_f32le", recorded=measured(-20.0, 5.0, peak))
     assert mastering.notices(_run([source], runner)) == []
 
 
@@ -487,7 +479,7 @@ def test_a_float_source_at_or_under_full_scale_prints_nothing(tmp_path, peak):
 @pytest.mark.parametrize("codec", ["pcm_s16le", "pcm_s24le", "flac", ""])
 def test_a_fixed_point_source_over_full_scale_keeps_its_notice(tmp_path, codec, names):
     parts = _parts(tmp_path, *names)
-    runner = _Seen(codec=codec, loudnorm=_loudnorm("2.0", "9.0", "9.0"))
+    runner = _Seen(codec=codec, recorded=measured(-20.0, 5.0, 2.0))
     assert mastering.notices(_run(parts, runner)) == [{
         "code": "source-clipped",
         "message": (
@@ -578,7 +570,7 @@ def test_the_finished_job_says_what_was_cut_left_out_and_kept(configured, monkey
             "REC002.wav": _silent((45.0, 60.0)),
             "RECTMP.wav": _silent((0.0, PART_SECONDS)),
         },
-        loudnorm=_loudnorm("1.5", "9.0", "6.0"),
+        recorded=measured(-20.0, 9.0, 1.5), written=measured(-14.0, 6.0, -9.0),
     )
     parts, envelope = _queued_parts(configured, monkeypatch, runner)
 
